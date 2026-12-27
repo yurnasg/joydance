@@ -236,10 +236,8 @@ If you'd like to support my efforts, you can do so through ko-fi or PayPal. Howe
 6. **Why this is a fork?**
   Since the original creator of JoyDance, [redphx](https://github.com/redphx), is currently engaged in other projects, I decided to fork his work and carry it forward.
 
-## Acknowledgements
-- [Chakra Petch](static/licenses/chakra-petch.txt) and [Archivo](static/licenses/archivo.txt) are bundled under the SIL Open Font License 1.1.
--  [dekuNukem/Nintendo_Switch_Reverse_Engineering](https://github.com/dekuNukem/Nintendo_Switch_Reverse_Engineering)
--  [tocoteron/joycon-python](https://github.com/tocoteron/joycon-python)
--  [Davidobot/BetterJoy](https://github.com/Davidobot/BetterJoy)
--  [redphx/joydance up to v0.5.2](https://github.com/redphx/joydance)
-- Pro Controller artwork adapted from [Switch Button Icons and Controls](https://zacksly.itch.io/switch-button-icons-and-controls) by [Zacksly](https://zacksly.itch.io), licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Cropped and recolored to match device colors; gradients simplified; logo and lettering removed. This artwork retains its CC BY 3.0 license.
+## Credits
+
+See [CREDITS.md](CREDITS.md) for the authors and licenses of the artwork, icons, fonts, libraries, and earlier versions.
+
+JoyDance is an unofficial project, not affiliated with or endorsed by Nintendo or Ubisoft.
