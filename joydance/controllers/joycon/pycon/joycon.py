@@ -92,6 +92,7 @@ class JoyCon:
         self._gyro_shutdown = gyro_shutdown
         self._gyro_shutdown_checked = False
         self._gyro_shutdown_supported = False
+        self._has_known_imu = None  # None until the controller answers
         self._packet_number = 0
         self.color_body = (128, 128, 128)
         self.color_btn = (255, 255, 255)
@@ -462,9 +463,10 @@ class JoyCon:
             )
             self._gyro_shutdown_supported = False
             gyro_shutdown = self._gyro_shutdown
-            if gyro_shutdown:
-                self._gyro_shutdown_supported = self._has_lsm6ds3_imu()
-                self._ensure_connection_attempt_is_current(connection_generation, connection_cancel)
+            # Asked even when the option is off, so that the page knows whether to offer it.
+            self._has_known_imu = self._has_lsm6ds3_imu()
+            self._gyro_shutdown_supported = bool(gyro_shutdown and self._has_known_imu)
+            self._ensure_connection_attempt_is_current(connection_generation, connection_cancel)
             self._gyro_shutdown_checked = gyro_shutdown
             self._setup_sensors()
             self._ensure_connection_attempt_is_current(
@@ -930,6 +932,7 @@ class JoyCon:
             self.stick_cal = {side: [1500, 1500, 2000, 2000, 1500, 1500] for side in ("left", "right")}
 
     def _has_lsm6ds3_imu(self, *, publish_reports=False):
+        """Return whether the controller reports this sensor, or None if it does not answer."""
         try:
             ack, reply = self._send_subcmd_get_response(
                 b"\x43",
@@ -941,7 +944,7 @@ class JoyCon:
             raise
         except Exception:
             logger.debug("%s: IMU identification failed", self.serial, exc_info=True)
-            return False
+            return None
         return bool(ack and reply.startswith(b"\xc0\x43\x0f\x01\x69"))
 
     def get_motion_settings(self):
@@ -953,7 +956,10 @@ class JoyCon:
 
     @property
     def gyro_shutdown_available(self):
-        return self._gyro_shutdown_supported
+        """True, False if the sensor does not allow it, or None if that is not known."""
+        if self._has_known_imu and self._gyro_shutdown_checked and not self._gyro_shutdown_supported:
+            return None
+        return self._has_known_imu
 
     @property
     def _needs_motion(self):
@@ -966,7 +972,12 @@ class JoyCon:
     def _apply_pending_motion_settings(self):
         gyro_shutdown = self._gyro_shutdown
         if gyro_shutdown != self._gyro_shutdown_checked:
-            supported = gyro_shutdown and self._has_lsm6ds3_imu(publish_reports=True)
+            supported = False
+            if gyro_shutdown:
+                known_imu = self._has_lsm6ds3_imu(publish_reports=True)
+                if known_imu is not None:
+                    self._has_known_imu = known_imu
+                supported = bool(known_imu)
             if self._imu_enabled and (supported or self._gyro_shutdown_supported):
                 self._write_output_report(
                     b"\x01",

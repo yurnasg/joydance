@@ -554,9 +554,9 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                         failed_device.close.assert_called_once()
                         self.assertEqual(
                             [call.args[0][10] for call in failed_device.write.call_args_list],
-                            [0x08, 0x03, 0x40, 0x41],
+                            [0x08, 0x03, 0x43, 0x40, 0x41],
                         )
-                        self.assertEqual(device.write.call_args_list[3].args[0][10:15], b"\x41\x03\x00\x01\x01")
+                        self.assertEqual(device.write.call_args_list[4].args[0][10:15], b"\x41\x03\x00\x01\x01")
                         self.assertTrue(joycon.was_state_initialized)
                     finally:
                         joycon.close()
@@ -659,6 +659,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                     patch.object(joycon, "_prepare_input_reports"),
                     patch.object(joycon, "_wait_for_any_input_report"),
                     patch.object(joycon, "_read_joycon_data", side_effect=setup),
+                    patch.object(joycon, "_has_lsm6ds3_imu", return_value=True),
                     patch.object(joycon, "_setup_sensors"),
                     patch.object(joycon, "_schedule_reconnect_from_reader"),
                     patch("joydance.controllers.joycon.pycon.joycon.logger"),
@@ -930,7 +931,7 @@ class JoyConReportTests(unittest.TestCase):
         identity_read = b"\x43\x0f\x01\x00"
         gyro_shutdown = b"\x42\x11\x01\x0c"
         for product_id, opt_in, chip_id, expected in (
-            (JOYCON_L_PRODUCT_ID, False, 0x69, []),
+            (JOYCON_L_PRODUCT_ID, False, 0x69, [identity_read]),
             (JOYCON_L_PRODUCT_ID, True, 0x69, [identity_read, gyro_shutdown]),
             (JOYCON_L_PRODUCT_ID, True, 0x00, [identity_read]),
             (JOYCON_R_PRODUCT_ID, True, 0x69, [identity_read, gyro_shutdown]),
@@ -964,6 +965,8 @@ class JoyConReportTests(unittest.TestCase):
 
                 commands = [request.args[0][10:14] for request in device.write.call_args_list]
                 self.assertEqual([command for command in commands if command[0] in (0x42, 0x43)], expected)
+                available = None if chip_id is None else chip_id == 0x69
+                self.assertIs(joycon.gyro_shutdown_available, available)
 
     def test_valid_reply_does_not_trigger_resend(self):
         joycon = JoyCon(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "test-controller")

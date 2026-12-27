@@ -118,7 +118,11 @@ class AccelerometerPipelineTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(joycon.motion_settings_applied)
         joycon._gyro_shutdown_checked = True
         self.assertTrue(joycon.motion_settings_applied)
-        self.assertFalse(joycon.gyro_shutdown_available)
+        self.assertIsNone(joycon.gyro_shutdown_available)
+        joycon._has_known_imu = False
+        self.assertIs(joycon.gyro_shutdown_available, False)
+        joycon._has_known_imu = True
+        self.assertIsNone(joycon.gyro_shutdown_available)
         joycon._gyro_shutdown_supported = True
         self.assertTrue(joycon.gyro_shutdown_available)
 
