@@ -54,3 +54,13 @@ node --experimental-vm-modules --test tests/test_ip_address.mjs tests/test_jd23_
 - Keep each PR focused on one change and link the related issue when there is one.
 - Describe how you verified the change. For pairing, scoring, or controller changes, include the game editions, platforms, pairing methods, and controllers you tested. List any scenarios that still need hardware testing.
 - When dependencies change, include the updated `pyproject.toml` and `uv.lock`.
+
+## Publish a release
+
+GitHub Actions builds `JoyDance.exe` for every pull request and for every push to `main` and `dev`. Download it from the page of the run.
+
+To release a version:
+
+1. Update `JOYDANCE_VERSION` in [`joydance/constants.py`](joydance/constants.py) and `version` in [`pyproject.toml`](pyproject.toml), then run `uv lock`.
+2. Push a tag with the same version. Stable versions, such as `v1.1.0`, must be on `main`. Betas, such as `v1.1.0-beta`, must be on `dev` and become pre-releases.
+3. Review the draft on the Releases page and publish it.
