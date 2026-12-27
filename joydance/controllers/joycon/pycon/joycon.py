@@ -101,6 +101,9 @@ class JoyCon:
 
         # connection state
         self._joycon_device = None
+        # Closing a device while another thread uses it can crash the interpreter.
+        self._device_read_lock = threading.RLock()
+        self._device_write_lock = threading.RLock()
         self._input_reader_thread = None
         self._input_reader_gate = threading.Event()
         self._input_reader_lock = threading.Lock()
@@ -494,7 +497,12 @@ class JoyCon:
             self._imu_enabled = False
             self._imu_ready = False
         if joycon_device:
-            joycon_device.close()
+            self._close_device(joycon_device)
+
+    def _close_device(self, device):
+        """Close a device already detached from self, after its current read and write finish."""
+        with self._device_read_lock, self._device_write_lock:
+            device.close()
 
     def close(self):
         """Safely closes the connection without fully deleting the object"""
@@ -516,7 +524,7 @@ class JoyCon:
             reconnect_future.cancel()
         try:
             if joycon_device:
-                joycon_device.close()
+                self._close_device(joycon_device)
         except Exception:
             pass
 
@@ -607,10 +615,10 @@ class JoyCon:
         self._input_reader_thread = None
 
     def _read_input_report(self) -> bytes:
-        if self._joycon_device:
-            return bytes(
-                self._joycon_device.read(max_length=self._INPUT_REPORT_SIZE, timeout_ms=self._INPUT_READ_TIMEOUT_MS)
-            )
+        with self._device_read_lock:
+            device = self._joycon_device
+            if device:
+                return bytes(device.read(max_length=self._INPUT_REPORT_SIZE, timeout_ms=self._INPUT_READ_TIMEOUT_MS))
 
     def _publish_input_report(self, report):
         if len(report) < self._INPUT_REPORT_SIZE or report[0] != 0x30:
@@ -672,7 +680,10 @@ class JoyCon:
                 len(report),
                 self._rumble_data != JoyCon._RUMBLE_DATA,
             )
-        bytes_written = device.write(report)
+        with self._device_write_lock:
+            if self._joycon_device is not device:
+                return
+            bytes_written = device.write(report)
         # Windows HIDAPI can return the padded report length for short payloads.
         if bytes_written is not None and bytes_written < len(report):
             error = None
