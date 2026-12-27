@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
+from joydance.config_handler import get_config_paths, get_datadir
 from joydance.controllers.joycon.pycon import joycon as joycon_module
 from joydance.controllers.joycon.pycon.constants import JOYCON_L_PRODUCT_ID, JOYCON_VENDOR_ID
 
@@ -92,6 +93,10 @@ class HidDeviceAccessTests(unittest.TestCase):
                 controller._read_input_report()
             with self.assertRaises(OSError):
                 controller._write_output_report(b"\x01", b"\x30", b"\x01")
+
+    def test_installed_package_keeps_its_configuration_outside_site_packages(self):
+        script = Path("env") / "site-packages" / "dance.py"
+        self.assertEqual(get_config_paths(str(script)), [str(Path(get_datadir()) / "config.cfg")])
 
 
 if __name__ == "__main__":

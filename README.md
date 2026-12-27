@@ -47,6 +47,16 @@ Download `JoyDance.exe` from [GitHub Releases](https://github.com/kzvdar42/joyda
 
 For the latest development changes, [run from source](#run-from-source) or [build the Windows executable](#development).
 
+### Run with uvx
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run this command. There is nothing to download by hand.
+
+```sh
+uvx --from git+https://github.com/kzvdar42/joydance joydance
+```
+
+On Linux, use `uvx --from "joydance[hidapi] @ git+https://github.com/kzvdar42/joydance" joydance`. Settings are saved in the per-user location.
+
 ### Run from source
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then clone this repository or extract its source archive. Run this command from the project folder.

@@ -454,5 +454,9 @@ def get_datadir() -> str:
 
 def get_config_paths(script_path: str) -> list[str]:
     application_path = sys.executable if getattr(sys, "frozen", False) else script_path
-    local_path = os.path.join(os.path.dirname(os.path.abspath(application_path)), "config.cfg")
-    return [local_path, os.path.join(get_datadir(), "config.cfg")]
+    application_folder = os.path.dirname(os.path.abspath(application_path))
+    user_path = os.path.join(get_datadir(), "config.cfg")
+    if os.path.basename(application_folder) == "site-packages":
+        # Installed with uvx or pip. That folder is replaced on every update.
+        return [user_path]
+    return [os.path.join(application_folder, "config.cfg"), user_path]

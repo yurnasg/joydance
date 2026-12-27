@@ -663,7 +663,7 @@ def asyncio_exception_handler(loop, context):
         logger.error("Full context: %s", context)
 
 
-if __name__ == "__main__":
+def main():
     args = get_args()
     if args.jdnow_sign_in_window:
         sys.exit(run_sign_in_window())
@@ -741,3 +741,7 @@ if __name__ == "__main__":
         raise
     finally:
         scoring_workers.close()
+
+
+if __name__ == "__main__":
+    main()
