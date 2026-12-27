@@ -187,6 +187,16 @@ try {
     check(document.querySelector('.connection-dialog').matches(':modal') && document.querySelector('#connection-editor-title').textContent === 'Edit connection',
         'Editing a saved connection must open the same popup with the correct title');
     check(submit().textContent === 'Save changes', 'Existing connections must use the Save changes action');
+    await change('#connectionName', '');
+    check(document.querySelector('#connectionNameHint').textContent.includes('Just Dance 2016–2019'), 'The editor must show the automatic name');
+    await click(submit());
+    check(!document.querySelector('.connection-editor') && writes.pop().name === '' && row('Just Dance 2016–2019')
+        && row('Just Dance 2016–2019').querySelector('small').textContent.trim() === '192.168.1.8', 'A connection without a name must appear as its game');
+    await click(action('Just Dance 2016–2019', 'Edit'));
+    await change('#connectionName', 'Living room');
+    await click(submit());
+    writes.pop();
+    await click(action('Living room', 'Edit'));
     await change('#ipAddr', '192.168.1.9');
     await click(button('Close connection editor'));
     check((await connect()).console_ip_addr === '192.168.1.8', 'Canceling edits must preserve the selected settings');

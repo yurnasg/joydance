@@ -58,7 +58,7 @@ class SavedConnectionsApiTests(unittest.IsolatedAsyncioTestCase):
             "/connections", data=json.dumps(self.entry), headers={"Content-Type": "text/plain"}
         )
         self.assertEqual(response.status, 400)
-        for payload in (None, [], "bad", {}, {**self.entry, "name": ""}, {**self.entry, "console_ip_addr": ""}):
+        for payload in (None, [], "bad", {}, {**self.entry, "name": "x" * 81}, {**self.entry, "console_ip_addr": ""}):
             with self.subTest(payload=payload):
                 response = await self.client.post("/connections", json=payload)
                 self.assertEqual(response.status, 400)

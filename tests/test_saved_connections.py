@@ -29,6 +29,9 @@ class SavedConnectionTests(unittest.TestCase):
         first = config.save_connection({**self.connection, "console_urls": ["ws://127.0.0.1:9000/game/smartphone"]})
         self.assertNotIn("console_urls", first)
         second = config.save_connection({**self.connection, "name": "Bedroom", "console_url": None})
+        for name in (" ", "Previous connection"):
+            self.assertEqual(config.save_connection({**first, "name": name})["name"], "")
+        self.assertEqual(ConfigHandler(str(self.path)).connections[0]["name"], "")
         edited = config.save_connection({**first, "name": "Main room"})
         config = ConfigHandler(str(self.path))
         self.assertEqual([item["name"] for item in config.connections], ["Main room", "Bedroom"])
@@ -43,7 +46,7 @@ class SavedConnectionTests(unittest.TestCase):
         self.path.write_text("[joydance]\npairing_method = old\nconsole_ip_addr = 192.168.1.3\n", encoding="utf-8")
         config = ConfigHandler(str(self.path))
         self.assertEqual(len(config.connections), 1)
-        self.assertEqual(config.connections[0]["name"], "Previous connection")
+        self.assertEqual(config.connections[0]["name"], "")
         config.delete_connection(config.connections[0]["id"])
         reloaded = ConfigHandler(str(self.path))
         self.assertEqual(reloaded.connections, [])
@@ -77,7 +80,7 @@ class SavedConnectionTests(unittest.TestCase):
         config = ConfigHandler(str(self.path))
         saved = config.save_connection(self.connection)
         for changes in (
-            {"name": " "},
+            {"name": None},
             {"name": "x" * 81},
             {"pairing_method": "unknown"},
             {"console_ip_addr": ""},

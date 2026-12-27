@@ -81,7 +81,8 @@
     "scan_found": "Jogos encontrados. Selecione um ou salve para usar depois.",
     "scan_empty": "Nenhum jogo encontrado. Abra a tela de pareamento por celular no jogo ou adicione uma conexão manualmente.",
     "jdmo_note": "Para o JDMO 2021, use Salvar e escolha essa versão antes de conectar.",
-    "connection_name": "Nome",
+    "connection_name": "Nome (opcional)",
+    "connection_name_hint": "Em branco, aparece como “{{name}}”.",
     "method_summary": {
         "jd23": "Just Dance 2023 ou mais novo",
         "default": "Just Dance 2020–2022 · Com código da TV",
@@ -306,7 +307,7 @@
         "delete_connection_failed": "Não foi possível excluir esta conexão.",
         "save_connection_no_access": "Não foi possível salvar a conexão. Confira o acesso ao arquivo de configuração.",
         "delete_connection_no_access": "Não foi possível excluir a conexão. Confira o acesso ao arquivo de configuração.",
-        "connection_name_too_long": "Dê à conexão um nome de até 80 caracteres.",
+        "connection_name_too_long": "Use um nome de até 80 caracteres para a conexão.",
         "invalid_connection": "Configuração de conexão inválida.",
         "invalid_connection_id": "Identificador de conexão inválido.",
         "connection_gone": "Esta conexão salva não existe mais.",

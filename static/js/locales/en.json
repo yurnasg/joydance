@@ -81,7 +81,8 @@
     "scan_found": "Local games found. Select one, or save it for later.",
     "scan_empty": "No local games found. Open the game’s phone pairing screen, or add a connection manually.",
     "jdmo_note": "For JDMO 2021, use Save and choose that version before connecting.",
-    "connection_name": "Name",
+    "connection_name": "Name (optional)",
+    "connection_name_hint": "If empty, it appears as “{{name}}”.",
     "method_summary": {
         "jd23": "Just Dance 2023 or later",
         "default": "Just Dance 2020–2022 · With TV code",
@@ -306,7 +307,7 @@
         "delete_connection_failed": "Could not delete this connection.",
         "save_connection_no_access": "Could not save the connection. Check access to the configuration file.",
         "delete_connection_no_access": "Could not delete the connection. Check access to the configuration file.",
-        "connection_name_too_long": "Give the connection a name of up to 80 characters.",
+        "connection_name_too_long": "Use a connection name of up to 80 characters.",
         "invalid_connection": "Invalid connection settings.",
         "invalid_connection_id": "Invalid connection identifier.",
         "connection_gone": "This saved connection no longer exists.",

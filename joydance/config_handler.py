@@ -44,7 +44,7 @@ class ConfigHandler:
         stored = self._parser.get("connections", "items", fallback=None)
         if stored is None:
             try:
-                self._connections.append(self._validate_connection({**self._data, "name": "Previous connection"}))
+                self._connections.append(self._validate_connection({**self._data, "name": ""}))
             except ValueError:
                 pass
         else:
@@ -65,9 +65,12 @@ class ConfigHandler:
     def _validate_connection(self, data):
         if not isinstance(data, dict):
             raise ValueError("Invalid connection settings.")
-        name = data.get("name")
-        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 80:
-            raise ValueError("Give the connection a name of up to 80 characters.")
+        # Without a name, the page shows the selected game.
+        name = data.get("name", "")
+        if not isinstance(name, str) or len(name.strip()) > 80:
+            raise ValueError("Use a connection name of up to 80 characters.")
+        if name == "Previous connection":  # Given automatically by earlier versions
+            name = ""
         if any(not isinstance(data.get(key, ""), str) for key in self.DEFAULT_CONFIG):
             raise ValueError("Invalid connection settings.")
         # Older saved connections used a separate name for the Default pairing method.

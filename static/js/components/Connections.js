@@ -8,7 +8,8 @@ import PairingCodeField from '/js/components/PairingCodeField.js';
 import ActionIcon from '/js/components/ActionIcon.js';
 
 // Without a custom name, the selected game is the name
-const connectionName = connection => connection.name;
+const gameName = method => getMessages().method_summary[method].split(' · ')[0];
+const connectionName = connection => connection.name || gameName(connection.pairing_method);
 const connectionKey = connection => usesPairingCode(connection.pairing_method) ? (connection.pairing_method === PairingMethod.JDNOW ? 'jdnow:' : 'code:') + connection.pairing_code :
     connection.console_url || `${connection.pairing_method === PairingMethod.OLD ? 'ws' : 'wss'}://${connection.console_ip_addr}:8080/smartphone`;
 const connectionKeys = connection => connection.console_urls || [connectionKey(connection)];
@@ -17,7 +18,8 @@ const selectionKey = connection => connection.id || 'local:' + (connection.title
 function connectionDetails(connection) {
     const { pairing_method, pairing_code } = connection
     const address = connection[pairingAddressField(pairing_method)]
-    const parts = getMessages().method_summary[pairing_method].split(' · ')
+    // The game is already the title of a connection without a name
+    const parts = getMessages().method_summary[pairing_method].split(' · ').slice(connection.name ? 0 : 1)
     if (address) parts.push(address)
     return html`
         <span>${parts.join(' · ')}</span>
@@ -287,8 +289,9 @@ export default class Connections extends Component {
                     <fieldset class="connection-editor-fields" disabled=${saving}>
                         <div class="field">
                             <label for="connectionName">${t.connection_name}</label>
-                            <input required id="connectionName" type="text" autocomplete="off" maxlength="80" value=${draft.name}
-                                onChange=${event => this.changeDraft('name', event.target.value)} />
+                            <input id="connectionName" type="text" autocomplete="off" maxlength="80" value=${draft.name}
+                                aria-describedby="connectionNameHint" onChange=${event => this.changeDraft('name', event.target.value)} />
+                            <p class="hint" id="connectionNameHint">${t.connection_name_hint({name: gameName(draft.pairing_method)})}</p>
                         </div>
                         <${PairingMethodPicker} pairing_method=${draft.pairing_method} onChange=${value => this.changeDraft('pairing_method', value)} />
                         ${addressField && html`
