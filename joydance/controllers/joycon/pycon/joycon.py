@@ -20,6 +20,8 @@ from .constants import (
 )
 
 logger = logging.getLogger(__name__)
+# hidapi raises OSError. hid has its own exception, which is converted to OSError below.
+_HID_ERRORS = (OSError, getattr(hid, "HIDException", OSError))
 _ACCEL_SAMPLE = Struct("<hhh")
 _ACCEL_SAMPLE_OFFSETS = (13, 25, 37)
 
@@ -483,7 +485,7 @@ class JoyCon:
                 _joycon_device = hid.Device(vendor_id, product_id, serial)
             else:
                 raise ValueError("Unrecognized HID library implementation. Supported libraries: hidapi or hid")
-        except OSError as e:
+        except _HID_ERRORS as e:
             raise OSError("JoyCon connection failed") from e
         return _joycon_device
 
@@ -618,7 +620,14 @@ class JoyCon:
         with self._device_read_lock:
             device = self._joycon_device
             if device:
-                return bytes(device.read(max_length=self._INPUT_REPORT_SIZE, timeout_ms=self._INPUT_READ_TIMEOUT_MS))
+                try:
+                    if hasattr(hid, "device"):  # hidapi
+                        report = device.read(max_length=self._INPUT_REPORT_SIZE, timeout_ms=self._INPUT_READ_TIMEOUT_MS)
+                    else:  # hid names these parameters differently
+                        report = device.read(self._INPUT_REPORT_SIZE, self._INPUT_READ_TIMEOUT_MS)
+                    return bytes(report)
+                except _HID_ERRORS as error:
+                    raise OSError(str(error)) from error
 
     def _publish_input_report(self, report):
         if len(report) < self._INPUT_REPORT_SIZE or report[0] != 0x30:
@@ -683,7 +692,10 @@ class JoyCon:
         with self._device_write_lock:
             if self._joycon_device is not device:
                 return
-            bytes_written = device.write(report)
+            try:
+                bytes_written = device.write(report)
+            except _HID_ERRORS as error:
+                raise OSError(str(error)) from error
         # Windows HIDAPI can return the padded report length for short payloads.
         if bytes_written is not None and bytes_written < len(report):
             error = None

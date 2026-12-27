@@ -2,11 +2,17 @@ import sys
 import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
 from joydance.controllers.joycon.pycon import joycon as joycon_module
 from joydance.controllers.joycon.pycon.constants import JOYCON_L_PRODUCT_ID, JOYCON_VENDOR_ID
+
+
+class HIDException(Exception):
+    pass
 
 
 class BlockingDevice:
@@ -62,6 +68,30 @@ class HidDeviceAccessTests(unittest.TestCase):
                     self.assertFalse(closer.is_alive() or user.is_alive())
                     self.assertIs(device.closed_while_busy, False)
                     self.assertIsNone(controller._read_input_report())
+
+    def test_hid_package_reads_and_errors_are_supported(self):
+        class Device:
+            def read(self, size, timeout=None):
+                return bytes(size)
+
+        class FailingDevice:
+            def read(self, size, timeout=None):
+                raise HIDException("gone")
+
+            def write(self, data):
+                raise HIDException("gone")
+
+        controller = self.make_joycon(Device())
+        with (
+            patch.object(joycon_module, "hid", SimpleNamespace(Device=Device)),
+            patch.object(joycon_module, "_HID_ERRORS", (OSError, HIDException)),
+        ):
+            self.assertEqual(len(controller._read_input_report()), controller._INPUT_REPORT_SIZE)
+            controller._joycon_device = FailingDevice()
+            with self.assertRaises(OSError):
+                controller._read_input_report()
+            with self.assertRaises(OSError):
+                controller._write_output_report(b"\x01", b"\x30", b"\x01")
 
 
 if __name__ == "__main__":
