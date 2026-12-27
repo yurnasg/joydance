@@ -1,0 +1,12 @@
+{
+    "name": {"en": "Pause on HOME or Capture", "pt-BR": "Pausar no HOME ou Captura"},
+    "description": {
+        "en": "Moves Pause away, so that you do not press it while dancing.",
+        "pt-BR": "Afasta o botão de pausa, para você não apertar sem querer dançando."
+    },
+    "buttons": {
+        "joycon_left": {"pause": "capture"},
+        "joycon_right": {"pause": "home"},
+        "pro_controller": {"pause": "home"}
+    }
+}

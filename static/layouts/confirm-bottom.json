@@ -1,0 +1,12 @@
+{
+    "name": {"en": "Confirm on B or ↓", "pt-BR": "Confirmar no B ou ↓"},
+    "description": {
+        "en": "Swaps Confirm and Back, as on Xbox and PlayStation.",
+        "pt-BR": "Troca Confirmar e Voltar de lugar, como no Xbox e no PlayStation."
+    },
+    "buttons": {
+        "joycon_left": {"confirm": "down", "back": "right"},
+        "joycon_right": {"confirm": "b", "back": "a"},
+        "pro_controller": {"confirm": "b", "back": "a"}
+    }
+}

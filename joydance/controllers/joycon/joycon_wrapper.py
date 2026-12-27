@@ -4,6 +4,7 @@ import logging
 from joydance.constants import BUTTON_MAPPING, PRO_BUTTON_MAPPING, Command, JoyConButton
 
 from ..abstract_controller_wrapper import AbstractControllerWrapper
+from .buttons import DEFAULT_BUTTONS, DIRECTIONS, assign_buttons, available_buttons, command_mapping, stick_navigates
 from .pycon import ButtonEventJoyCon
 from .pycon.constants import (
     JOYCON_L_PRODUCT_ID,
@@ -21,10 +22,14 @@ class JoyConWrapper(AbstractControllerWrapper):
     VENDOR_IDS = {JOYCON_VENDOR_ID}
     PRODUCT_IDS = JOYCON_PRODUCT_IDS
 
+    _custom_mapping = None
+    _button_captures = 0
+    _stick_navigates = True
+
     def __init__(self, vendor_id, product_id, serial):
         name = "Pro Controller" if product_id == JOYCON_PRO_PRODUCT_ID else "JoyCon"
         super().__init__(vendor_id, product_id, serial, name=name)
-        self.joycon = ButtonEventJoyCon(vendor_id, product_id, serial)
+        self.joycon = ButtonEventJoyCon(vendor_id, product_id, serial, track_sticks=True)
         self.rumble_enabled = True
         self._is_battery_level_initialized = False
         self._led_transition_task = None
@@ -34,6 +39,7 @@ class JoyConWrapper(AbstractControllerWrapper):
             JOYCON_R_PRODUCT_ID: "joycon_right",
             JOYCON_PRO_PRODUCT_ID: "pro_controller",
         }[product_id]
+        self.configure_buttons({})
 
     async def get_state(self, pull_new_data=True):
         self._state["motion_settings"] = self.joycon.get_motion_settings()
@@ -79,10 +85,60 @@ class JoyConWrapper(AbstractControllerWrapper):
         """Returns raw button events from the JoyCon."""
         return self.joycon.events()
 
+    @property
+    def button_mapping(self):
+        if self._custom_mapping is not None:
+            return self._custom_mapping
+        return PRO_BUTTON_MAPPING if self.is_pro() else BUTTON_MAPPING
+
+    def configure_buttons(self, changes):
+        """Choose the button of each action, given only the ones that differ from the defaults."""
+        assigned = assign_buttons(self.product_id, changes)
+        self._custom_mapping = command_mapping(self.product_id, assigned)
+        self._stick_navigates = stick_navigates(changes)
+        self._state["buttons"] = {
+            "stick": self._stick_navigates,
+            "assigned": {action: button and str(button) for action, button in assigned.items()},
+            "defaults": {action: button and str(button) for action, button in DEFAULT_BUTTONS[self.product_id].items()},
+        }
+
+    def _pressed_buttons(self):
+        return {button for button in available_buttons(self.product_id) if getattr(self.joycon, button, 0)}
+
+    async def capture_button(self, timeout=10):
+        """Return the next button pressed, or None. The game does not receive presses in the meantime."""
+        loop = asyncio.get_running_loop()
+        self._button_captures += 1
+        try:
+            held = self._pressed_buttons()
+            deadline = loop.time() + timeout
+            while loop.time() < deadline:
+                if not self.is_connected():
+                    raise OSError("The controller disconnected.")
+                pressed = self._pressed_buttons()
+                new = pressed - held
+                held &= pressed
+                if new:
+                    # Wait for the release, so that the press does not reach the game afterwards.
+                    release_deadline = loop.time() + 2
+                    while self._pressed_buttons() and loop.time() < release_deadline:
+                        await asyncio.sleep(0.01)
+                    return str(min(new))
+                await asyncio.sleep(0.01)
+            return None
+        finally:
+            for _ in self.get_raw_button_events():
+                pass
+            self._button_captures -= 1
+
     def is_command_pressed(self, cmd):
-        button_mapping = PRO_BUTTON_MAPPING if self.is_pro() else BUTTON_MAPPING
-        return self.is_connected() and any(
-            cmd in commands and bool(getattr(self.joycon, button, 0)) for button, commands in button_mapping.items()
+        return (
+            not self._button_captures
+            and self.is_connected()
+            and any(
+                cmd in commands and bool(getattr(self.joycon, button, 0))
+                for button, commands in self.button_mapping.items()
+            )
         )
 
     def get_latest_command(self, commands_to_check=None):
@@ -90,10 +146,11 @@ class JoyConWrapper(AbstractControllerWrapper):
             Command.ACCEPT,
             Command.BACK,
             Command.PAUSE,
+            *DIRECTIONS.values(),
         }
-        if self.is_pro():
-            available_commands |= {Command.UP, Command.RIGHT, Command.DOWN, Command.LEFT}
-        button_mapping = PRO_BUTTON_MAPPING if self.is_pro() else BUTTON_MAPPING
+        button_mapping = self.button_mapping
+        if self._button_captures:
+            commands_to_check = set()
         if commands_to_check is not None:
             available_commands &= commands_to_check
 
@@ -138,6 +195,8 @@ class JoyConWrapper(AbstractControllerWrapper):
             return []
 
     def get_joystick_command(self):
+        if not self._stick_navigates:
+            return None
         try:
             if self.is_pro():
                 sticks = (self.joycon.stick_l, self.joycon.stick_r)

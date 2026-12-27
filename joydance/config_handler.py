@@ -134,14 +134,37 @@ class ConfigHandler:
             or any(type(value) is not bool for value in settings.values())
         ):
             raise ValueError("Invalid controller settings.")
-        previous = dict(self._parser["controllers"]) if "controllers" in self._parser else None
-        self._parser["controllers"] = {**(previous or {}), serial: json.dumps(settings)}
+        self._save_controller_option("controllers", serial, settings)
+
+    def _save_controller_option(self, section, option, value):
+        previous = dict(self._parser[section]) if section in self._parser else None
+        self._parser[section] = {**(previous or {}), option: json.dumps(value)}
         if not self.save_data():
             if previous is None:
-                self._parser.remove_section("controllers")
+                self._parser.remove_section(section)
             else:
-                self._parser["controllers"] = previous
+                self._parser[section] = previous
             raise OSError("Could not save controller settings.")
+
+    def _read_controller_buttons(self):
+        items = json.loads(self._parser.get("buttons", "items", fallback="{}"))
+        if not isinstance(items, dict):
+            raise ValueError("Invalid saved button settings.")
+        return items
+
+    def get_controller_buttons(self, serial):
+        return self._read_controller_buttons().get(serial, {})
+
+    def save_controller_buttons(self, serial, buttons):
+        """Save the buttons that differ from the defaults. The controller validates them."""
+        try:
+            items = self._read_controller_buttons()
+        except ValueError:
+            items = {}
+        items.pop(serial, None)
+        if buttons:
+            items[serial] = buttons
+        self._save_controller_option("buttons", "items", items)
 
     @staticmethod
     def _jdnow_player_record(players, serial):

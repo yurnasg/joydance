@@ -32,6 +32,8 @@ from joydance.constants import (
     WsCommand,
 )
 from joydance.controllers import update_controllers_list
+from joydance.controllers.joycon.buttons import changed_buttons
+from joydance.controllers.joycon.layouts import load_layouts
 from joydance.games.discovery import discover_consoles
 from joydance.games.factory import create_game
 from joydance.games.jdnow import web as jdnow_web
@@ -66,6 +68,7 @@ async def update_controllers_info(app: web.Application):
     await update_controllers_list(
         app[app_keys.CONTROLLERS],
         get_controller_settings=app[app_keys.CONFIG_HANDLER].get_controller_settings,
+        get_controller_buttons=app[app_keys.CONFIG_HANDLER].get_controller_buttons,
     )
     controllers_info = []
     for controller in tuple(app[app_keys.CONTROLLERS].values()):
@@ -422,6 +425,7 @@ async def on_cleanup(app: web.Application):
 async def html_handler(request: web.Request):
     config_handler = request.app[app_keys.CONFIG_HANDLER]
     values = {
+        "BUTTON_LAYOUTS": load_layouts(),
         "CONFIG": config_handler.data,
         "CONNECTIONS": config_handler.connections,
         "PAIRING_RULES": PAIRING_RULES,
@@ -429,7 +433,7 @@ async def html_handler(request: web.Request):
     }
     with open(get_static_path("static/index.html"), encoding="utf-8") as f:
         html = re.sub(
-            r"\[\[(CONFIG|CONNECTIONS|PAIRING_RULES|VERSION)\]\]",
+            r"\[\[(BUTTON_LAYOUTS|CONFIG|CONNECTIONS|PAIRING_RULES|VERSION)\]\]",
             lambda match: json.dumps(values[match[1]]).replace("<", "\\u003c"),
             f.read(),
         )
@@ -536,7 +540,13 @@ async def save_controller_settings(app: web.Application, data):
         if controller is None:
             raise ValueError("Unknown controller.")
         settings = data.get("settings")
+        buttons = None
+        if "buttons" in data:
+            buttons = changed_buttons(controller.product_id, data["buttons"])
         app[app_keys.CONFIG_HANDLER].save_controller_settings(serial, settings)
+        if buttons is not None:
+            app[app_keys.CONFIG_HANDLER].save_controller_buttons(serial, buttons)
+            controller.configure_buttons(buttons)
         await controller.apply_motion_settings(**settings)
         game = app[app_keys.GAME_CONNECTIONS].get(serial)
         state = await game.get_state() if game is not None else await controller.get_state()
@@ -544,8 +554,22 @@ async def save_controller_settings(app: web.Application, data):
         await ws_broadcast_response(app, WsCommand.UPDATE_CONTROLLER_STATE, app[app_keys.CONTROLLERS_INFO][serial])
 
 
+async def capture_button(app: web.Application, ws, serial):
+    result = {"controller_serial": serial}
+    try:
+        controller = app[app_keys.CONTROLLERS].get(serial) if isinstance(serial, str) else None
+        if controller is None:
+            raise ValueError("Unknown controller.")
+        result["button"] = await controller.capture_button()
+    except (ValueError, OSError) as error:
+        result["error"] = str(error)
+    await ws_send_response(ws, WsCommand.CAPTURE_BUTTON, result)
+
+
 async def websocket_handler(request: web.Request):
     ws = web.WebSocketResponse()
+    # Runs apart from the message loop, so that the page can cancel it
+    capture_task = None
     try:
         await ws.prepare(request)
         request.app[app_keys.WEBSOCKETS].add(ws)
@@ -601,6 +625,16 @@ async def websocket_handler(request: web.Request):
                         except (ValueError, OSError) as error:
                             result["error"] = str(error)
                         await ws_send_response(ws, cmd, result)
+                    elif cmd == WsCommand.CAPTURE_BUTTON:
+                        if capture_task is not None:
+                            capture_task.cancel()
+                            await asyncio.gather(capture_task, return_exceptions=True)
+                            capture_task = None
+                        if isinstance(data, dict) and data.get("enabled") is True:
+                            capture_task = asyncio.create_task(
+                                capture_button(request.app, ws, data.get("controller_serial"))
+                            )
+                            capture_task.add_done_callback(handle_task_exception)
                     else:
                         logger.warning("Unknown command: %s", cmd)
                 except Exception as e:
@@ -618,6 +652,8 @@ async def websocket_handler(request: web.Request):
     except Exception as e:
         logger.error("Fatal error in websocket_handler: %s", e, exc_info=True)
     finally:
+        if capture_task is not None:
+            capture_task.cancel()
         request.app[app_keys.WEBSOCKETS].discard(ws)
         logger.debug("Websocket handler exiting")
 

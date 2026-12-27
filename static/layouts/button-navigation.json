@@ -1,0 +1,20 @@
+{
+    "name": {"en": "Songs on the buttons", "pt-BR": "Músicas nos botões"},
+    "description": {
+        "en": "The round buttons browse songs, and the top ones confirm and go back.",
+        "pt-BR": "Os botões redondos passam as músicas, e os de cima confirmam e voltam."
+    },
+    "buttons": {
+        "joycon_left": {
+            "left": "left", "right": "right", "up": "up", "down": "down",
+            "confirm": "zl", "back": "l",
+            "favorite": "left_sr", "search": "left_sl", "next": "capture", "previous": null
+        },
+        "joycon_right": {
+            "left": "y", "right": "a", "up": "x", "down": "b",
+            "confirm": "zr", "back": "r",
+            "favorite": "right_sr", "search": "right_sl", "next": "home", "previous": null
+        },
+        "pro_controller": {"confirm": "zr", "next_2": "a", "back": "r", "next": "b"}
+    }
+}

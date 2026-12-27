@@ -56,6 +56,7 @@ class WsCommand(StrEnum):
     HIDE_SEARCH = "hide_search"
     TOGGLE_RUMBLE = "toggle_rumble"
     SAVE_CONTROLLER_SETTINGS = "save_controller_settings"
+    CAPTURE_BUTTON = "capture_button"
 
 
 class PairingMethod(StrEnum):

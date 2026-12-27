@@ -73,6 +73,7 @@ async def update_controllers_list(
     controllers: dict[str, JoyConWrapper] | None = None,
     *,
     get_controller_settings: Callable[[str], dict[str, bool]] | None = None,
+    get_controller_buttons: Callable[[str], dict[str, str]] | None = None,
 ) -> dict[str, JoyConWrapper]:
     """Update the controllers list with the new devices."""
     if controllers is None:
@@ -96,6 +97,11 @@ async def update_controllers_list(
                 controller = controller_class(dev["vendor_id"], dev["product_id"], serial)
                 if get_controller_settings is not None:
                     controller.configure_motion(**get_controller_settings(serial))
+                if get_controller_buttons is not None:
+                    try:
+                        controller.configure_buttons(get_controller_buttons(serial))
+                    except ValueError as error:
+                        logger.warning("%s: Using the default buttons: %s", serial, error)
                 await controller.connect()
                 # set to "disconnected" pattern
                 await controller.set_player_led(-1)

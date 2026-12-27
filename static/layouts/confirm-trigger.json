@@ -1,0 +1,12 @@
+{
+    "name": {"en": "Confirm on ZR or ZL", "pt-BR": "Confirmar no ZR ou ZL"},
+    "description": {
+        "en": "ZR or ZL confirms, with your thumb still on the stick.",
+        "pt-BR": "ZR ou ZL confirma, sem tirar o polegar do analógico."
+    },
+    "buttons": {
+        "joycon_left": {"confirm": "zl", "next": "right"},
+        "joycon_right": {"confirm": "zr", "next": "a"},
+        "pro_controller": {"confirm": "zr", "next_2": "a"}
+    }
+}

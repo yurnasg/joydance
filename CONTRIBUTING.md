@@ -20,6 +20,10 @@ uv run --locked --only-group style ruff format path/to/file.py
 uv run --locked --only-group style ruff check
 ```
 
+## Add a button layout
+
+Ready-made layouts are small JSON files. See [how to add one](static/layouts/README.md).
+
 ## Run the tests
 
 ```sh
