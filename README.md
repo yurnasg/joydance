@@ -10,17 +10,21 @@ Play supported Just Dance games with a Nintendo Switch Joy-Con or Switch Pro Con
 
 <p align="center">
     <a href="https://github.com/kzvdar42/joydance/releases"><img src="https://img.shields.io/badge/Download%20for%20Windows-blue" alt="Download for Windows"></a>
+    <a href="#run-with-uvx"><img src="https://img.shields.io/badge/Run%20with%20uvx-555" alt="Run with uvx"></a>
     <a href="#run-from-source"><img src="https://img.shields.io/badge/Run%20from%20source-555" alt="Run from source"></a>
     <a href="https://youtu.be/f_1IkUHFdH8"><img src="https://img.shields.io/badge/Watch%20the%20demo-555" alt="Watch the demo"></a>
 </p>
 
 <p align="center">
-    <img src="assets/screenshot.webp" width="510" alt="JoyDance setup screen with a left Joy-Con and a Switch Pro Controller ready to connect">
+    <img src="assets/screenshot.webp" width="640" alt="JoyDance page with a saved game and two Joy-Cons and a Pro Controller ready to connect">
 </p>
 
 ## Features
 
 - Play Just Dance Now in your browser without a phone. Search for songs, browse playlists, and switch between saved dancer profiles.
+- Choose what each button does by clicking a drawing of your controller, or start from a ready-made layout.
+- Browse songs with the stick, with buttons, or with both.
+- Use the page in English or Brazilian Portuguese.
 - Save game connections and discover compatible games on your local network.
 - Recover from dropped Bluetooth connections. Use **Remove** to stop retrying a controller.
 - Get rumble feedback for supported game events. JD23+ provides connection and menu feedback.
@@ -31,13 +35,15 @@ In our playtests, input felt immediate, connections stayed stable, and we scored
 
 The table lists the game platforms. JoyDance itself runs on your computer.
 
-| Game edition | Xbox Series X/S | Xbox One | PlayStation | Nintendo Switch | PC | Wii U |
-|--------------|:---------------:|:--------:|:-----------:|:---------------:|:--:|:-----:|
-| 2023 and later | ✅ | | PS5 | ✅ | | |
-| 2020–2022 | ✅ | ✅ | PS4 / PS5 | ✅ | | |
-| 2016–2019 | | ✅ | PS4 | ✅ | ✅ | ✅ |
+| Game edition | Xbox Series X/S | Xbox One | PlayStation | Nintendo Switch | PC | Wii U | Browser |
+|--------------|:---------------:|:--------:|:-----------:|:---------------:|:--:|:-----:|:-------:|
+| 2023 and later | ✅ | | PS5 | ✅ | | | |
+| 2020–2022 | ✅ | ✅ | PS4 / PS5 | ✅ | | | |
+| 2016–2019 | | ✅ | PS4 | ✅ | ✅ | ✅ | |
+| JDMO 2021 (mod) | | | | | ✅ | | |
+| Just Dance Now | | | | | | | ✅ |
 
-Just Dance Now runs in a web browser. JDMO 2021 is supported through its own pairing option. JoyDance supports up to six controllers in JD 2016–2022. JD23+ allows one controller per computer.
+JoyDance supports up to six controllers in JD 2016–2022. JD23+ allows one controller per computer.
 
 ## Start JoyDance
 
@@ -55,7 +61,7 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run 
 uvx --from git+https://github.com/kzvdar42/joydance joydance
 ```
 
-On Linux, use `uvx --from "joydance[hidapi] @ git+https://github.com/kzvdar42/joydance" joydance`. Settings are saved in the per-user location.
+On Linux, use `uvx --from "joydance[hidapi] @ git+https://github.com/kzvdar42/joydance" joydance`. Settings are saved in the [per-user location](#where-joydance-saves-settings).
 
 ### Run from source
 
@@ -71,21 +77,55 @@ uv can install Python 3.14 and the locked dependencies automatically. See [contr
 
 Pair each controller with the computer running JoyDance. Hold its [SYNC button](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22634) until the lights start cycling, then select it in your computer’s Bluetooth settings.
 
-After starting JoyDance, open [localhost:32623](http://localhost:32623) in your browser. From another device on the same network, use the JoyDance computer’s local IP address with port `32623`, for example `http://192.168.1.100:32623`. Use **Refresh controllers** if a paired controller is missing.
+After starting JoyDance, open [localhost:32623](http://localhost:32623) in your browser. From another device on the same network, use the JoyDance computer’s local IP address with port `32623`, for example `http://192.168.1.100:32623`. Use **Search** under **Your controllers** if a paired controller is missing.
+
+### Controller buttons
+
+Move through menus and pick a coach with the stick (or the D-pad on a Pro Controller), holding a Joy-Con upright. Other actions depend on what the game offers on each screen.
+
+| Action | Joy-Con (R) | Joy-Con (L) | Pro Controller |
+|--------|-------------|-------------|----------------|
+| Confirm | A | → | A |
+| Back | B | ↓ | B or − |
+| Pause | + | − | + |
+| Sort or skip | X | ↑ | X |
+| Search songs | Y | ← | Y |
+
+The other buttons show hints or do what the game offers, and are listed on the page.
+
+<p align="center">
+    <img src="assets/buttons.webp" width="640" alt="Button settings of a right Joy-Con, with a drawing of the controller and the description of the Y button">
+</p>
+
+To change them, open the controller’s **Settings** and find **Buttons**. Point at a button in the drawing to see what it does, and click it to choose another action. Light buttons are in use, dashed ones are free, and a yellow ring marks those you changed.
+
+If the button is already in use, the two actions trade places. An action can also have no button. The layout is saved for each controller.
+
+**How to browse songs** has three options: the stick, the stick and buttons, or only buttons. With buttons, the round ones browse and the top ones confirm and go back, and you can change each one under **Navigation**.
+
+You can also pick a ready-made layout. Each one says what it changes, and any change you make becomes **Custom**. Export yours to [contribute it](static/layouts/README.md).
+
+### Controller settings
+
+- **Rumble** is the button beside **Settings** in the controller list.
+- **Automatic sensor sleep** turns the motion sensors off outside scored dancing, to save battery.
+- **Accelerometer only** turns the gyroscope off, which does not count for scoring. JoyDance asks each controller whether it allows this. If not, the option is disabled and shows **Not available on this controller**, which can happen with controllers from other brands. Scoring is not affected.
 
 ### Console and PC editions
 
 1. Put the JoyDance computer and game console on the same local network. Open the game’s phone pairing screen.
-2. Under **Connections**, choose **Scan network** to find a local game or **Add manually** to enter its details. Use the [pairing table](#pairing-methods) to pick a method and enter any required address or code.
-3. Select the connection, then click **Connect** beside your controller.
+2. Choose **Scan network** to find a local game or **Add manually** to enter its details. Use the [pairing table](#pairing-methods) to pick a method and enter any required address or code.
+3. The card at the top always shows the next step. If the version uses a code, enter the one currently shown by the game; this does not change the saved connection. Then click **Connect controllers**, or **Connect** beside a single controller to use only that one.
 
-Use **Save** to keep a game found by scanning. Open **Connections** to switch games or edit a saved entry.
+Use **Save** to keep a game found by scanning. The name is optional; without one, the page shows the game version. Open the connection bar to switch games or edit a saved entry.
+
+The page is available in English and Brazilian Portuguese. It follows the browser language and uses English for any other one. The list at the top right switches it.
 
 ### Just Dance Now
 
 1. Open [Just Dance Now](https://justdancenow.com/) in the browser where you want to play and find its **Dance Room** number.
-2. In the JoyDance web UI, add a connection with **Just Dance Now** as the pairing method and enter the room number.
-3. Choose a saved **JDNow profile** or **New guest**, then click **Connect**.
+2. In the JoyDance web UI, add a connection, choose **Just Dance Now** as the version, and enter the room number.
+3. Choose a saved **Just Dance Now profile** or **New guest**, then click **Connect**.
 
 To use an existing Ubisoft-linked dancer profile, open the JoyDance UI on the Windows computer running it. Disconnect any JDNow controllers, choose **Sign in with Ubisoft…**, and select the imported profile after signing in. Sign-in requires Microsoft Edge WebView2. Use this command for source runs.
 
@@ -95,13 +135,13 @@ uv run --locked --extra jdnow-sign-in dance.py
 
 ### Pairing methods
 
-| Pairing method | Game | Address to enter | Code to enter |
+| Version and mode on the page | Game | Address to enter | Code to enter |
 |----------------|------|------------------|---------------|
-| **Default** under **JD 20-22** | JD 2020–2022 | JoyDance computer’s private IP | Pairing code from the game |
-| **Fast** under **JD 20-22** | JD 2020–2022 on Xbox One, PlayStation, or Nintendo Switch | Console’s private IP | — |
-| **JD 16-19** | JD 2016–2019 | Game PC or console’s private IP | — |
+| **2020 to 2022**, **With TV code** | JD 2020–2022 | JoyDance computer’s private IP | Pairing code from the game |
+| **2020 to 2022**, **Fast, no code** | JD 2020–2022 on Xbox One, PlayStation, or Nintendo Switch | Console’s private IP | — |
+| **2016 to 2019** | JD 2016–2019 | Game PC or console’s private IP | — |
 | **JDMO 2021** | JD 2021 mod on PC | JoyDance computer’s private IP | 6-digit pairing code |
-| **JD23+** | JD 2023 and later | — | 8-character pairing code |
+| **2023 or later** | JD 2023 and later | — | 8-character pairing code |
 | **Just Dance Now** | JDNow in a browser | — | Dance Room number |
 
 Find the private IPv4 address in the relevant device’s network settings. Private IPv4 addresses begin with `10.`, `172.16.` through `172.31.`, or `192.168.`.
@@ -110,7 +150,7 @@ Find the private IPv4 address in the relevant device’s network settings. Priva
 
 ### Controller not found
 
-Check that the controller is awake and connected in your computer’s Bluetooth settings, then select **Refresh controllers**. A Bluetooth adapter with gamepad support may help if your built-in adapter is unreliable. See [the upstream ChromeOS/Crostini issue](https://github.com/redphx/joydance/issues/15) for its Bluetooth limitation.
+Check that the controller is awake and connected in your computer’s Bluetooth settings, then select **Search**. A Bluetooth adapter with gamepad support may help if your built-in adapter is unreliable. See [the upstream ChromeOS/Crostini issue](https://github.com/redphx/joydance/issues/15) for its Bluetooth limitation.
 
 <details>
   <summary>Previously tested Bluetooth setups</summary>
@@ -163,7 +203,7 @@ Check that the controller is awake and connected in your computer’s Bluetooth 
 
 ### Game not found on the network
 
-Open the game’s phone pairing screen and run **Scan network** again. Discovery uses UDP ports `6000` and `7000` and takes about five seconds. A match for a saved connection appears as **Saved · Local**. Use **Add manually** for JD23+ and Just Dance Now.
+Open the game’s phone pairing screen and run **Scan network** again. Discovery uses UDP ports `6000` and `7000` and takes about five seconds. A match for a saved connection is marked **Found on network**. Use **Add manually** for JD23+ and Just Dance Now.
 
 With **JDMO 2021**, JoyDance first checks for a local game matching the code and verifies its WebSocket endpoint on port `8080`. If it finds no match within five seconds, it tries the online pairing service.
 
