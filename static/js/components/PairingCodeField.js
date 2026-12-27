@@ -1,6 +1,7 @@
 import { Component } from '/js/preact.module.js';
-import { html } from '/js/utils.js';
+import { html, localizeInvalid } from '/js/utils.js';
 import { PairingMethod, formatPairingCode, pairingCodeCharacters, pairingCodePattern, pairingCodeRule } from '/js/consts.js';
+import { getMessages } from '/js/i18n.js';
 
 export default class PairingCodeField extends Component {
     constructor(props) {
@@ -30,6 +31,7 @@ export default class PairingCodeField extends Component {
         field.value = formatPairingCode(value, this.props.pairing_method)
         const position = jdnow ? caret : caret + Math.max(0, Math.floor((caret - 1) / 2))
         field.setSelectionRange(position, position)
+        field.setCustomValidity?.('')
         this.props.onChange(value)
     }
 
@@ -38,21 +40,23 @@ export default class PairingCodeField extends Component {
         const jdnow = props.pairing_method === PairingMethod.JDNOW
         const characters = rule && new RegExp(`^${pairingCodeCharacters(rule)}$`, 'u')
         const length = rule && rule.max_length + (jdnow ? 0 : Math.floor((rule.max_length - 1) / 2))
+        if (!rule) return null
+        const t = getMessages()
+        const suffix = props.pairing_method === PairingMethod.JD23 ? '_jd23' : jdnow ? '_jdnow' : ''
         return html`
-            <label for="pairingCode">${jdnow ? 'Dance Room number' : 'Pairing Code'}</label>
-            ${rule && html`
-                <input required id="pairingCode" type="text"
-                    inputmode=${rule.uppercase ? 'text' : 'numeric'} autocapitalize="characters" spellcheck="false"
+            <div class="field">
+                <label for="pairingCode">${jdnow ? t.code_title_jdnow : t.code_title}</label>
+                <input key=${suffix} required id="pairingCode" type="text"
+                    inputmode=${rule.uppercase ? 'text' : 'numeric'} autocomplete="off" autocapitalize="characters" spellcheck="false"
                     value=${formatPairingCode(props.pairing_code, props.pairing_method)}
-                    placeholder=${jdnow ? 'e.g. 34017' : formatPairingCode('0'.repeat(rule.max_length))}
-                    maxlength=${length} size=${length}
+                    placeholder=${jdnow ? '34017' : formatPairingCode('0'.repeat(rule.max_length))}
+                    maxlength=${length} size=${length} aria-describedby="pairingCode-note"
                     pattern=${jdnow ? pairingCodePattern(rule) : `${pairingCodeCharacters(rule)}{2}(?:-${pairingCodeCharacters(rule)}{2}){${rule.max_length / 2 - 1}}`}
                     onKeyPress=${e => e.key.length === 1 && !characters.test(e.key) && e.preventDefault()}
+                    onInvalid=${localizeInvalid(t['code_error' + suffix])}
                     onBeforeInput=${this.onBeforeInput} onInput=${this.onChange} />
-            `}
-            ${!rule && html`
-                <input type="text" id="pairingCode" value="" readonly placeholder="Not Required" size="12" />
-            `}
+                <p id="pairingCode-note" class="hint">${t['code_hint' + suffix]}</p>
+            </div>
         `
     }
 }

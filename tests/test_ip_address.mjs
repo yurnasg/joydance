@@ -9,7 +9,8 @@ const staticRoot = fileURLToPath(new URL('../static/', import.meta.url));
 const events = [];
 const window = { location: { hostname: '' }, mitty: { emit: (...args) => events.push(args) } };
 window.PAIRING_RULES = JSON.parse(readFileSync(resolve(staticRoot, 'pairing_rules.json'), 'utf8'));
-const context = createContext({ window });
+const fetch = async path => ({ json: async () => JSON.parse(readFileSync(resolve(staticRoot, '.' + path), 'utf8')) });
+const context = createContext({ window, fetch });
 const modules = new Map();
 const load = path => {
     if (!modules.has(path)) {

@@ -1,14 +1,16 @@
 <!doctype html>
 <!-- Copy into static/ and serve static/ to run this browser regression check. No hardware or live WebSocket is used. -->
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/css/pure-min.css"><link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/app.css">
 <script src="/js/mitt.umd.js"></script><title>Controller UI regression check</title></head>
 <body><script type="module">
 import { render } from '/js/preact.module.js';
 import { html } from '/js/utils.js';
 import { Controllers } from '/js/components/controller.js';
 import { WsCommand } from '/js/consts.js';
+import { setLanguage } from '/js/i18n.js';
 
+setLanguage('en');
 window.PAIRING_RULES = await (await fetch('/pairing_rules.json')).json();
 window.CONFIG = {pairing_method:'default',host_ip_addr:'192.168.1.2',console_ip_addr:'192.168.1.3',pairing_code:'123456'};
 window.CONNECTIONS = [
@@ -30,7 +32,8 @@ const controllers = [
     {serial:'right',name:'JoyCon R',controller_type:'joycon_right',color:'#ef483e'},
     {serial:'pro',name:'Pro Controller',controller_type:'pro_controller',color:'#383638',color_buttons:'#222'},
 ].map(controller=>({...controller,state:0,battery_level:4,rumble_enabled:true,
-    motion_settings:{idle_imu_shutdown:true,gyro_shutdown:true},gyro_shutdown_available:true}));
+    motion_settings:{idle_imu_shutdown:true,gyro_shutdown:true},gyro_shutdown_available:{left:true,right:null,pro:false}[controller.serial]}));
+document.head.append(Object.assign(document.createElement('style'), {textContent:'*, *::before, *::after { transition: none !important }'}));
 const settle = () => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 const checkActionsLayout = row => {
@@ -50,7 +53,7 @@ const checkActionsLayout = row => {
     check(Math.abs(main.top - utility.top) < 1 && Math.abs(utility.left - main.right - 8) < 1,
         'Connection and utility buttons must share a row with an 8px gap');
     const device = row.querySelector('.controller-device').getBoundingClientRect();
-    if (matchMedia('(max-width: 450px)').matches) {
+    if (matchMedia('(max-width: 580px)').matches) {
         check(main.top > device.bottom && Math.abs(main.left - device.left) < 1 &&
             Math.abs(utility.right - actions.getBoundingClientRect().right) < 1,
             'Mobile actions must fill the available width');
@@ -59,6 +62,8 @@ const checkActionsLayout = row => {
             'Desktop controller actions must sit beside the controller details');
     }
 };
+const rowOf = kind => document.querySelector(`.controller-${kind}`).closest('li');
+const stateOf = row => row.querySelector('.controller-state').textContent.trim();
 const refresh = () => document.querySelector('.btn-refresh');
 const updateEvent = 'resp_' + WsCommand.UPDATE_CONTROLLER_STATE;
 const settingsEvent = 'resp_' + WsCommand.SAVE_CONTROLLER_SETTINGS;
@@ -71,24 +76,29 @@ try {
     reply(controllers);
     await settle();
     await document.fonts.ready;
-    const logo = document.querySelector('.ascii').getBoundingClientRect();
+    const logo = document.querySelector('.wordmark').getBoundingClientRect();
     const statusButton = document.querySelector('button.ws-status');
     const light = statusButton.getBoundingClientRect();
-    check(statusButton.title === 'Connected' && Math.abs(logo.top - light.bottom - 4) < 1 &&
-        Math.abs(light.left - logo.right - 4) < 1, 'The server light must sit 4px from both logo edges');
-    check([...document.fonts].some(font => font.family === 'Chakra Petch' && font.status === 'loaded'),
-        'The bundled UI typeface must load');
+    check(statusButton.title === 'Server connected' && light.left > logo.right && light.left - logo.right < 20 &&
+        light.top >= logo.top - 4 && light.bottom <= logo.bottom, 'The server light must sit beside the logo');
     check(listeners(updateEvent) === 3, 'Each row must have one state listener');
     check(listeners(settingsEvent) === 3, 'Each settings popup must have one save listener');
-    check(refresh().querySelector('svg[aria-hidden="true"]') && refresh().getAttribute('aria-label') === 'Refresh controllers',
+    check(refresh().querySelector('svg[aria-hidden="true"]') && refresh().getAttribute('aria-label') === 'Search for controllers',
         'Refresh icon must retain its accessible action name');
-    const settingsRow = document.querySelector('[aria-label="Joy-Con left"]').closest('li');
+    const settingsRow = rowOf('left');
     const settingsPanel = settingsRow.querySelector('.controller-settings');
     const settingsButton = settingsRow.querySelector('.controller-settings-button');
     const rumbleButton = settingsRow.querySelector('.controller-rumble-button');
+    check(!settingsPanel.querySelector('.controller-setting-note'), 'A working option must not show a notice');
+    const rightNote = document.querySelector('#gyro_shutdown-right-description .controller-setting-note');
+    check(rightNote?.textContent.includes('could not be turned off'), 'A controller that keeps its gyroscope on must say so under the option');
+    const unsupported = document.querySelector('#gyro_shutdown-pro-description');
+    const unsupportedInput = unsupported.closest('label').querySelector('input');
+    check(unsupportedInput.disabled && !unsupportedInput.checked && unsupported.textContent.trim() === 'Not available on this controller.',
+        'An option that the sensor does not allow must be disabled');
     checkActionsLayout(settingsRow);
     const name = settingsRow.querySelector('.controller-name');
-    const battery = name.querySelector('.battery-level');
+    const battery = name.querySelector('.battery');
     check(battery && battery.getBoundingClientRect().left > name.firstElementChild.getBoundingClientRect().right,
         'The battery icon must sit beside the controller name');
     check(rumbleButton.nextElementSibling === settingsButton && rumbleButton.title === 'Rumble on',
@@ -106,12 +116,12 @@ try {
     await settle();
     check(!rumbleButton.querySelector('path[stroke]'), 'Re-enabling rumble must remove the slash');
     check(settingsButton.querySelector('svg[aria-hidden="true"]') && settingsButton.title === 'Settings'
-        && settingsButton.getAttribute('aria-label') === 'JoyCon L settings',
+        && settingsButton.getAttribute('aria-label') === 'Settings: Left Joy-Con',
         'Settings icon must retain a tooltip and an accessible action name');
     check(!settingsPanel.open, 'Settings popup must start closed');
     const closeSettings = settingsPanel.querySelector('.controller-settings-heading button');
     check(closeSettings.querySelector('svg[aria-hidden="true"]') && closeSettings.title === 'Close'
-        && closeSettings.getAttribute('aria-label') === 'Close JoyCon L settings',
+        && closeSettings.getAttribute('aria-label') === 'Close settings: Left Joy-Con',
         'Settings close icon must retain a tooltip and an accessible action name');
     settingsButton.focus();
     settingsButton.click();
@@ -160,7 +170,7 @@ try {
     window.mitty.emit('ws_disconnected');
     await settle();
     check(!settingsPanel.querySelector('fieldset').disabled &&
-        settingsPanel.textContent.includes('Connection lost. Refresh to check saved settings.') &&
+        settingsPanel.textContent.includes('Connection lost. Click Search to check the saved settings.') &&
         !settingsPanel.querySelector('[name="idle_imu_shutdown"]').checked,
         'Disconnection must release a pending save and preserve its draft settings');
     settingsPanel.querySelector('.controller-settings-heading button').click();
@@ -172,19 +182,19 @@ try {
         } : controller);
         reply(jd23Controllers);
         await settle();
-        const leftRow = document.querySelector('[aria-label="Joy-Con left"]').closest('li');
-        check(document.querySelectorAll('.controllers-list li').length === 3, 'Missing player color must not hide the controller list');
+        const leftRow = rowOf('left');
+        check(document.querySelectorAll('.controllers-list > li').length === 3, 'Missing player color must not hide the controller list');
         check(leftRow.querySelector('.player-info').textContent.includes('P2: JD26 player'), 'JD23 player details must render without a color');
         check(!leftRow.querySelector('.player-color'), 'Missing player color must omit only the swatch');
         window.mitty.emit(updateEvent, {...jd23Controllers[0], state:102, error_details:'Test sign-in error'});
         await settle();
-        check(leftRow.querySelector('.controller-state').textContent === 'Test sign-in error', 'An error with previous JD23 player details must remain visible');
+        check(leftRow.querySelector('.controller-detail').textContent === 'Test sign-in error', 'An error with previous JD23 player details must remain visible');
     }
     reply(controllers);
     await settle();
     const icons = [...document.querySelectorAll('.controllers-list .controller-color')];
-    check(icons.map(icon=>icon.getAttribute('aria-label')).join(',') === 'Joy-Con left,Joy-Con right,Pro Controller', 'All icon variants must render');
-    check(icons[2].getBoundingClientRect().width === 40 && icons[2].getBoundingClientRect().height === 30, 'Pro icon must use the compact size');
+    check(icons.map(icon=>icon.closest('li').querySelector('h3').textContent).join(',') === 'Left Joy-Con,Right Joy-Con,Pro Controller', 'All icon variants must render');
+    check(icons[2].getBoundingClientRect().width === 46 && icons[2].getBoundingClientRect().height < 36, 'Pro icon must use the compact size');
 
     const requests = sent.length;
     const refreshPath = refresh().querySelector('path').getAttribute('d');
@@ -214,10 +224,10 @@ try {
     reply(connectedControllers);
     await settle();
     check(document.querySelector('.controller-pro').closest('li') === proRow, 'Refresh must reuse the existing controller row');
-    check(proRow.querySelector('.controller-state').textContent === 'Connected to game', 'Fresh lists must update existing row status');
+    check(stateOf(proRow) === 'Connected · Ready to dance', 'Fresh lists must update existing row status');
     checkActionsLayout(proRow);
     check(proRow.querySelector('.controller-rumble-button').getAttribute('aria-pressed') === 'true', 'Fresh lists must update action buttons');
-    check(proRow.querySelector('svg path').getAttribute('fill') === '#83ceb5' && proRow.querySelector('.battery-level').classList.contains('critical'), 'Fresh lists must update colors and battery');
+    check(proRow.querySelector('.controller-shell').getAttribute('fill') === '#83ceb5' && proRow.querySelector('.battery-wrap').classList.contains('level-1'), 'Fresh lists must update colors and battery');
     check(proRow.querySelector('.player-info').textContent.includes('Test player'), 'Fresh lists must update player details');
     check(proRow.querySelector('.player-color'), 'Legacy player colors must still render');
     window.mitty.emit(updateEvent, {...connectedControllers[2],player_id:2,is_main_player:true});
@@ -231,7 +241,7 @@ try {
     check(!proRow.querySelector('.player-role'), 'Disconnected controllers must not show Main');
     reply(controllers);
     await settle();
-    check(proRow.querySelector('.controller-state').textContent === 'Ready to connect' && !proRow.querySelector('.player-info'), 'New snapshots must clear omitted player details and restore the ready status');
+    check(stateOf(proRow) === 'Ready to connect' && !proRow.querySelector('.player-info'), 'New snapshots must clear omitted player details and restore the ready status');
     window.testSocket.onmessage({data:JSON.stringify({cmd:updateEvent,data:{...controllers[2],state:4,rumble_enabled:true}})});
     await settle();
     const connectionToggle = document.querySelector('.connection-toggle');
@@ -243,16 +253,16 @@ try {
     practiceRoom.click();
     await settle();
     check(connectionToggle.querySelector('strong').textContent === 'Practice room', 'Choosing another connection must update the parent');
-    check(proRow.querySelector('.controller-state').textContent === 'Connected to game', 'Unrelated parent updates must preserve live controller state');
+    check(stateOf(proRow) === 'Connected · Ready to dance', 'Unrelated parent updates must preserve live controller state');
     window.mitty.emit(updateEvent, {serial:'pro',state:10,game_reconnecting:true,connection_requested:true});
     await settle();
     const proStatus = proRow.querySelector('.controller-state');
-    check(proStatus.textContent === 'Reconnecting to game…' &&
-        getComputedStyle(proStatus, '::before').backgroundColor === 'rgb(144, 202, 249)', 'A game retry must use the blue status');
+    check(stateOf(proRow) === 'Reconnecting to the game…' &&
+        getComputedStyle(proStatus).color === 'rgb(106, 208, 245)', 'A game retry must use the blue status');
     window.mitty.emit(updateEvent, {serial:'pro',pc_reconnecting:true});
     await settle();
-    check(proStatus.textContent === 'Reconnecting to PC…' &&
-        getComputedStyle(proStatus, '::before').backgroundColor === 'rgb(239, 186, 96)', 'A PC retry must take priority and use the amber status');
+    check(stateOf(proRow) === 'Reconnecting to the computer…' &&
+        getComputedStyle(proStatus).color === 'rgb(242, 201, 76)', 'A PC retry must take priority and use the amber status');
     const offlineActions = proRow.querySelectorAll('.controller-actions button');
     check(offlineActions.length === 1 && offlineActions[0].textContent === 'Remove', 'Only Remove must appear during a PC retry');
     offlineActions[0].click();
@@ -283,7 +293,7 @@ try {
     await settle();
     window.mitty.emit(updateEvent, {...controllers[2],state:4,rumble_enabled:true,color:'#83ceb5'});
     await settle();
-    check(document.querySelector('.controller-pro path').getAttribute('fill') === '#83ceb5', 'Extracted icon must receive updated colors');
+    check(document.querySelector('.controller-pro .controller-shell').getAttribute('fill') === '#83ceb5', 'Extracted icon must receive updated colors');
     document.querySelector('.controller-pro').closest('li').querySelector('.controller-rumble-button').click();
     check(sent.at(-1).cmd === WsCommand.TOGGLE_RUMBLE && sent.at(-1).data.enabled === false, 'Row actions must still work');
 
@@ -323,10 +333,10 @@ try {
         document.querySelector('.ws-status').click();
         await settle();
         check(retries.size === 0 && sockets.length === beforeRetry + 1, 'Old events and clicks on a connected status must not create more sockets');
-        check(document.querySelectorAll('.controllers-list li').length === 3, 'Old socket messages must be ignored');
+        check(document.querySelectorAll('.controllers-list > li').length === 3, 'Old socket messages must be ignored');
         reply(connectedControllers);
         await settle();
-        check(document.querySelector('.controller-pro').closest('li').querySelector('.controller-state').textContent === 'Connected to game', 'The list received after browser reconnection must update existing rows');
+        check(stateOf(rowOf('pro')) === 'Connected · Ready to dance', 'The list received after browser reconnection must update existing rows');
         window.testSocket.close();
         check(retries.size === 1, 'Current socket close must schedule recovery');
         await settle();
@@ -380,7 +390,7 @@ try {
         window.fetch = originalFetch;
         render(null, document.body);
     }
-    render(html`<div class="container controllers"><${Controllers} controllers=${controllers} /></div><p style="text-align:center">All UI regression checks passed.</p>`, document.body);
+    render(html`<${Controllers} controllers=${controllers} /><p style="text-align:center">All UI regression checks passed.</p>`, document.body);
     await settle();
     document.body.dataset.testResult = 'passed';
 } catch (error) {

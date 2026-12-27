@@ -1,9 +1,11 @@
 <!doctype html>
 <!-- Serve at /tests/test_discovery_ui.html with static/ mounted at /. No live game or controller required. -->
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/css/pure-min.css"><link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/app.css">
 <script src="/js/mitt.umd.js"></script><title>Connections regression check</title></head>
 <body><script type="module">
+import { setLanguage } from '/js/i18n.js';
+setLanguage('en');
 window.PAIRING_RULES = await (await fetch('/pairing_rules.json')).json();
 window.CONFIG = {pairing_method:'default',host_ip_addr:'192.168.1.2',console_ip_addr:'192.168.1.3',pairing_code:'123456'};
 window.CONNECTIONS = [{...window.CONFIG,id:'a'.repeat(32),name:'Previous connection'}];
@@ -46,6 +48,12 @@ const change = async (selector, value) => {
     field.dispatchEvent(new Event('change', {bubbles:true}));
     await settle();
 };
+const checked = name => document.querySelector(`input[name="${name}"]:checked`)?.value;
+const chooseMethod = async method => {
+    const isMode = method === 'default' || method === 'fast';
+    await click(document.querySelector(`input[name="game"][value="${isMode ? 'default' : method}"]`));
+    if (isMode) await click(document.querySelector(`input[name="method"][value="${method}"]`));
+};
 const click = async element => { element.click(); await settle(); };
 const button = text => [...document.querySelectorAll('button')].find(element =>
     !element.closest('[hidden]') && (element.getAttribute('aria-label') || element.textContent).trim() === text);
@@ -85,7 +93,7 @@ try {
     check(choice('Previous connection').getAttribute('aria-current') === 'true', 'The previous configuration must be selected');
     check(picker().hidden && summary().textContent.includes('Previous connection'), 'The saved selection must start as a collapsed summary');
     check(!summary().querySelector('.connection-source'), 'The collapsed summary must omit the Saved label');
-    check(summary().querySelector('.connection-details > span').textContent === 'JD 20-22 · 192.168.1.2',
+    check(summary().querySelector('.connection-details > span').textContent === 'Just Dance 2020–2022 · With TV code · 192.168.1.2',
         'JD 20-22 must show the host IP alongside its code');
     const digits = summary().querySelector('.connection-code-digits');
     const digitStyle = getComputedStyle(digits);
@@ -103,9 +111,9 @@ try {
     check(editAtPoint?.closest('button') === summaryEdit, 'Edit must have its own hit target');
     await click(summaryEdit);
     check(picker().hidden && document.querySelector('.connection-dialog').open, 'Summary Edit must open the editor without expanding the list');
-    check(document.querySelector('#stacked-state option[value="default"]').textContent.startsWith('Default:') &&
-        document.querySelector('#stacked-state option[value="old"]').textContent.startsWith('JD 16-19:'),
-        'The editor must label these options Default and JD 16-19');
+    check(checked('game') === 'default' && checked('method') === 'default' &&
+        document.querySelector('input[name="game"][value="old"]').closest('label').textContent.includes('2016 to 2019'),
+        'The editor must show the saved game and mode, and label the other games');
     await click(button('Close connection editor'));
     await click(cardEdge);
     check(!picker().hidden, 'The summary must expand the list');
@@ -148,9 +156,9 @@ try {
         'Escape must discard the draft and restore focus to the button that opened the popup');
     await click(button('Add connection'));
     await change('#connectionName', 'Living room');
-    await change('#stacked-state', 'old');
+    await chooseMethod('old');
     await change('#ipAddr', '192.168.1.8');
-    check(document.querySelector('#pairingCode').readOnly, 'Legacy entries must not require a code');
+    check(!document.querySelector('#pairingCode'), 'Legacy entries must not require a code');
     delaySave = true;
     await click(submit());
     check(button('Add connection').disabled && action('Previous connection', 'Edit').disabled && action('Previous connection', 'Delete').disabled,
@@ -211,7 +219,7 @@ try {
     check(row('Previous connection').closest('ul').getAttribute('aria-label') === 'Saved' &&
         row('Previous connection').textContent.includes('Found on network'), 'A matching discovery must mark the saved entry as found');
     check(row('Just Dance').closest('ul').getAttribute('aria-label') === 'Found on network' &&
-        action('Just Dance', 'Save').classList.contains('pure-button'), 'Found entries must have a boxed Save action');
+        action('Just Dance', 'Save').classList.contains('button-secondary'), 'Found entries must have a boxed Save action');
     check(foundGroup().contains(row('Just Dance')) && foundGroup().querySelector('[role=status]').textContent.includes('Local games found'),
         'Scan results and their status must share the Found group');
     await choose('Just Dance');
@@ -226,12 +234,12 @@ try {
     await broadcastSaved(saved);
     await click(button('Save selected connection'));
     await change('#connectionName', 'JDMO 2021');
-    await change('#stacked-state', 'jdmo');
+    await chooseMethod('jdmo');
     await click(submit());
     check((await connect()).pairing_method === 'jdmo', 'Saving a local code must allow choosing the JDMO service');
     check(document.querySelectorAll('.connections-list li').length === 4, 'Saving a discovery must not duplicate it');
     await choose('Legacy on LAN');
-    check(summary().querySelector('.connection-details').textContent.trim() === 'JD 16-19 · 192.168.1.8',
+    check(summary().querySelector('.connection-details').textContent.trim() === 'Just Dance 2016–2019 · 192.168.1.8',
         'JD 16-19 must show the console IP without a code');
     check((await connect()).console_url.includes(':9000/game/smartphone'), 'Local selection must preserve custom ports and paths');
     await click(button('Save selected connection'));
@@ -263,12 +271,13 @@ try {
     check(deletions.length === 1, 'Confirmed deletion must send exactly one request');
     const count = sent.length;
     await connect();
-    check(!row('Local legacy game') && sent.length === count && alerts.length === 1, 'Deleting the selected entry must clear the selection');
+    check(!row('Local legacy game') && sent.length === count && alerts.length === 0 &&
+        document.querySelector('.notice').textContent.includes('Choose or add a game connection'), 'Deleting the selected entry must clear the selection and explain why nothing connects');
     await choose('Game PC');
     const selected = saved.find(item => item.name === 'Game PC');
     saved = saved.filter(item => item.id !== selected.id);
     await broadcastSaved(saved);
-    check((await connect()).console_ip_addr === selected.console_ip_addr && alerts.length === 1 && !row('Game PC'),
+    check((await connect()).console_ip_addr === selected.console_ip_addr && !document.querySelector('.notice') && !row('Game PC'),
         'Deletion in another tab must remove the saved row and preserve the current connection');
     await click(button('Save selected connection'));
     check(document.querySelector('#connectionName').value === 'Game PC' && submit().textContent === 'Add connection',
@@ -279,7 +288,7 @@ try {
     await change('#connectionName', 'Unsaved entry');
     failSave = true;
     await click(submit());
-    check(document.querySelector('#connectionName').value === 'Unsaved entry' && document.querySelector('[role=alert]').textContent.includes('Could not save') && !button('Add connection').disabled,
+    check(document.querySelector('#connectionName').value === 'Unsaved entry' && document.querySelector('.connection-dialog [role=alert]').textContent.includes('Could not save') && !button('Add connection').disabled,
         'Save errors must preserve the draft and restore editor actions');
     check(document.querySelector('.connection-dialog').matches(':modal'), 'Save errors must leave the popup open for correction');
     failSave = false;
@@ -307,48 +316,90 @@ try {
     saved = saved.filter(connection => connection.name === 'Previous connection');
     await broadcastSaved(saved);
     await click(action('Previous connection', 'Delete'));
+    const stage = document.querySelector('.stage');
+    const stageTitle = () => document.querySelector('#stage-title').textContent;
+    check(!document.querySelector('.code-card'), 'The code card must need a selected connection');
+    check(stageTitle() === 'Now, find the game' && stage.contains(button('Find games')) && stage.contains(button('Add manually')) &&
+        !document.querySelector('.connection-setup') && (!picker() || picker().hidden),
+        'Without a game, the stage must offer both setup actions and omit the empty connection box');
+    window.testSocket.onmessage({data:JSON.stringify({cmd:'resp_get_controller_list',data:[]})});
+    await settle();
     const setup = document.querySelector('.connection-setup');
-    const setupCopy = setup.querySelector('.connection-setup-copy').getBoundingClientRect();
-    const scan = button('Scan network');
-    const add = button('Add manually');
-    const scanBox = scan.getBoundingClientRect();
-    const addBox = add.getBoundingClientRect();
-    check(setup.querySelector('h3').textContent === 'Set up your first connection' &&
-        setup.querySelector('p').textContent === 'Find a game on your network or add one manually.' &&
-        setup.contains(scan) && setup.contains(add) && picker().hidden,
-        'An empty list must show both setup actions without opening the picker');
-    if (innerWidth >= 500) {
-        check(setupCopy.right < scanBox.left && scanBox.bottom < addBox.top &&
-            scanBox.width === addBox.width && scanBox.right === addBox.right,
-            'Desktop setup must stack equal-width actions to the right of the copy');
-    } else {
-        check(setupCopy.bottom < scanBox.top && addBox.right <= setup.getBoundingClientRect().right,
-            'Mobile setup must place actions below the copy');
-    }
-    await click(add);
+    check(stageTitle() === 'Let’s find your controllers' && !document.querySelector('.controllers') &&
+        setup.querySelector('h3').textContent === 'Set up your first connection' &&
+        setup.contains(button('Scan network')) && setup.contains(button('Add manually')),
+        'Without controllers, the stage must explain pairing without duplicating the controllers card, and the connection bar must keep its setup actions');
+    window.testSocket.onmessage({data:JSON.stringify({cmd:'resp_get_controller_list',data:[{
+        serial:'test',name:'Pro Controller',controller_type:'pro_controller',color:'#383638',color_buttons:'#222',state:0,battery_level:4,
+    }]})});
+    await settle();
+    await click(button('Add manually'));
     check(document.querySelector('.connection-dialog').matches(':modal'), 'Add manually must open the connection editor');
     await click(button('Close connection editor'));
-    scan.focus();
-    await click(scan);
-    check(setup.contains(button('Scanning…')) && button('Scanning…').disabled, 'First-run scanning must show progress');
+    button('Find games').focus();
+    await click(button('Find games'));
+    check(stage.contains(button('Scanning…')) && button('Scanning…').disabled, 'First-run scanning must show progress');
     await reply({consoles:[]});
-    check(picker().hidden && foundGroup().previousElementSibling === setup &&
+    check(picker().hidden && foundGroup() &&
         foundGroup().querySelector('[role=status]').textContent.includes('No local games found'),
-        'First-run empty results must appear in a Found group below setup');
-    scan.focus();
-    await click(scan);
+        'First-run empty results must appear in a Found group');
+    await click(button('Find games'));
+    await reply({consoles:consoles.slice(0, 2)});
+    check(!document.querySelector('.connection-setup') && !picker().hidden && row('Legacy on LAN') && row('Just Dance') &&
+        stageTitle() === 'Now, find the game', 'Several results must wait for a choice');
+    button('Find games').focus();
+    await click(button('Find games'));
     await reply({consoles:[consoles[0]]});
-    check(!document.querySelector('.connection-setup') && !picker().hidden && row('Legacy on LAN') &&
-        document.activeElement === button('Scan network'), 'Discovery results must replace setup and restore focus to Scan');
+    check(picker().hidden && summary().textContent.includes('Legacy on LAN') && stageTitle() === 'All set' &&
+        document.activeElement.id === 'stage-title', 'A single result must be selected and move focus to the next step');
+    await click(button('Connect controller'));
+    check(sent.at(-1).cmd === 'connect_controller' && sent.at(-1).data.controller_serial === 'test' &&
+        sent.at(-1).data.console_ip_addr === '192.168.1.8', 'The stage must connect the listed controller');
+    await click(button('Save this game for next time'));
+    check(document.querySelector('#connectionName').value === 'Legacy on LAN', 'Saving from the stage must open the filled editor');
+    await click(button('Close connection editor'));
     saved = savedBeforeSetup;
     await broadcastSaved(saved);
     await choose('Previous connection');
     await broadcastSaved([...saved, {...window.CONFIG, id:'c'.repeat(32), name:'Dance Room', pairing_method:'jdnow', pairing_code:'22777'}]);
     await choose('Dance Room');
     const roomDetails = summary().querySelector('.connection-details');
-    check(roomDetails.children.length === 2 && roomDetails.firstElementChild.textContent === 'JD Now' &&
+    check(roomDetails.children.length === 2 && roomDetails.firstElementChild.textContent === 'Just Dance Now' &&
         roomDetails.lastElementChild.textContent.trim() === '· 22777',
         'JD Now must show only the method and room code, even with stored IP fields');
+
+    await choose('Previous connection');
+    const tvCode = document.querySelector('#tvCode');
+    const type = async value => {
+        tvCode.value = value;
+        tvCode.dispatchEvent(new Event('input', {bubbles:true}));
+        await settle();
+    };
+    check(tvCode.value === '123456', 'The code card must start with the code of the selected connection');
+    check(document.querySelector('.code-card .hint').textContent.includes('last code used') && !document.querySelector('.code-card .pill-ok'),
+        'A saved code must not look like the current one');
+    await type('65-43 21x9');
+    check(tvCode.value === '654321' && [...document.querySelectorAll('.code-slot')].map(slot => slot.textContent.trim()).join('') === '654321',
+        'The code card must keep only the digits that fit');
+    check((await connect()).pairing_code === '654321' && saved.find(item => item.name === 'Previous connection').pairing_code === '123456',
+        'A code typed on the page must be used without changing the saved connection');
+    await type('65');
+    const beforeInvalid = sent.length;
+    await connect();
+    check(sent.length === beforeInvalid && tvCode.getAttribute('aria-invalid') === 'true' && document.activeElement === tvCode,
+        'An incomplete code must be explained in its field instead of being sent');
+    await type('111222');
+    window.testSocket.onmessage({data:JSON.stringify({cmd:'resp_update_controller_state',data:{serial:'test',state:103,pairing_code:'111222'}})});
+    await settle();
+    check(document.querySelector('#tvCode').value === '' && document.querySelector('.stage .field-error').textContent.includes('did not accept'),
+        'A refused code must be cleared and explained in its field');
+    const language = document.querySelector('.language-picker select');
+    check([...language.options].map(option => option.textContent).join() === 'English,Português (Brasil)' && language.value === 'en',
+        'The language list must name each language in itself');
+    window.testSocket.onmessage({data:JSON.stringify({cmd:'resp_update_controller_state',data:{serial:'test',pc_reconnecting:true}})});
+    window.testSocket.onmessage({data:JSON.stringify({cmd:'resp_remove_controller',data:{serial:'test'}})});
+    await settle();
+    check(document.querySelector('.notice').textContent.includes('Pro Controller left the list'), 'A lost controller must not disappear without an explanation');
     document.body.prepend(Object.assign(document.createElement('p'), {id:'result',textContent:'PASS: saved/local list, add/edit/cancel/delete, discovery, service selection, cross-browser updates and errors.'}));
 } catch (error) {
     document.body.prepend(Object.assign(document.createElement('pre'), {id:'result',textContent:'FAIL: ' + error.stack}));

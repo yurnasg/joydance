@@ -1,13 +1,14 @@
 // Run with: node --experimental-vm-modules tests/test_jd23_ui.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContext, SourceTextModule } from 'node:vm';
 
 const root = fileURLToPath(new URL('../static/', import.meta.url));
 const pairingRules = JSON.parse(readFileSync(resolve(root, 'pairing_rules.json'), 'utf8'));
-const context = createContext({window: {location: {hostname: 'localhost'}, PAIRING_RULES: pairingRules}});
+const fetch = async path => ({json: async () => JSON.parse(readFileSync(resolve(root, '.' + path), 'utf8'))});
+const context = createContext({fetch, window: {location: {hostname: 'localhost'}, PAIRING_RULES: pairingRules}});
 const modules = new Map();
 const load = path => {
     if (!modules.has(path)) modules.set(path, new SourceTextModule(readFileSync(path, 'utf8'), {context, identifier:path}));
@@ -75,7 +76,7 @@ assert.equal(defaultAddress.readonly, false);
 assert.equal(usesHostAddress('default'), true);
 assert.equal(usesPairingCode('default'), true);
 const Picker = get('PairingMethodPicker');
-const methods = nodes(new Picker(props).render(props)).filter(node => node?.type === 'option').map(node => node.props.value);
+const methods = nodes(new Picker(props).render(props)).filter(node => node?.type === 'input' && node.props.name === 'game').map(node => node.props.value);
 assert(methods.includes('jd23'));
 assert(!methods.includes('stadia'));
 console.log('PASS: JD23+ pairing selection, eight-character codes, uppercase input, no host-address field, legacy code validation.');
@@ -92,7 +93,7 @@ assert.equal(nowField.pattern, '[0-9]{4,9}');
 assert.equal(nowField.value, '22965');
 assert.equal(formatPairingCode('012345', 'jdnow'), '012345');
 assert.equal(new Address(nowProps).render(nowProps, {}), null);
-assert(nodes(new Picker(nowProps).render(nowProps)).some(node => node?.type === 'option' && node.props.value === 'jdnow'));
+assert(nodes(new Picker(nowProps).render(nowProps)).some(node => node?.type === 'input' && node.props.name === 'game' && node.props.value === 'jdnow'));
 console.log('PASS: JDN room selection and validation; no host-address field.');
 
 const emitted = [];
@@ -234,7 +235,7 @@ assert(currentGuestPicker().props.disabled);
 assert(currentGuestPicker().props['aria-busy']);
 assert(!nodes(guestCard.render(guestCard.props, guestCard.state)).some(node => node?.type === 'button' && node.props.children === 'Sign in with Ubisoft'));
 await signIn;
-assert.match(guestCard.state.signInFeedback.text, /Profile imported/);
+assert.equal(guestCard.state.signInFeedback.key, 'sign_in_done');
 assert(!currentGuestPicker().props.disabled);
 context.fetch = async () => ({ok:false,json:async () => ({error:'Test sign-in failure'})});
 await currentGuestPicker().props.onChange({target:{value:'sign-in'}});
@@ -248,3 +249,37 @@ context.window.location.hostname = 'localhost';
 guestCard.state.controller = {...guestData, state:4};
 assert(!nodes(guestCard.render(guestCard.props, guestCard.state)).some(node => node?.type === 'select'));
 console.log('PASS: JDN guest picker labels other controllers and falls back when a guest becomes unavailable.');
+
+const { LANGUAGES, getMessages, guestLabel, serverText, setLanguage } = modules.get(resolve(root, 'js/i18n.js')).namespace;
+const locales = resolve(root, 'js/locales');
+assert.deepEqual(readdirSync(locales).sort(), Object.keys(LANGUAGES).map(code => code + '.json').sort());
+// Every text by its path. Plurals are one text, because each language has its own forms.
+const texts = (value, path = '') => Object.entries(value).flatMap(([key, item]) =>
+    typeof item === 'string' ? [[(path + key).replace(/_(zero|one|two|few|many|other)$/, '_plural'), item]] : texts(item, path + key + '.'));
+const valuesOf = text => (text.match(/{{.*?}}/g) || []).sort().join();
+const readLocale = code => texts(JSON.parse(readFileSync(resolve(locales, code + '.json'), 'utf8')));
+const english = readLocale('en');
+for (const code of Object.keys(LANGUAGES)) {
+    for (const [path, text] of readLocale(code)) {
+        const originals = english.filter(([name]) => name === path);
+        assert(originals.length, `${code}: "${path}" does not exist in English`);
+        assert(!text || originals.some(([, original]) => valuesOf(original) === valuesOf(text)), `${code}: "${path}" must keep the {{values}}`);
+    }
+}
+const portuguese = new Set(readLocale('pt-BR').filter(([, text]) => text).map(([path]) => path));
+assert.deepEqual(english.map(([path]) => path).filter(path => !portuguese.has(path)), []);
+for (const [count, en, pt] of [[1, '1 song found', '1 música encontrada'], [2, '2 songs found', '2 músicas encontradas']]) {
+    assert.equal(getMessages('en').songs_found({count}), en);
+    assert.equal(getMessages('pt-BR').songs_found({count}), pt);
+}
+assert.equal(serverText('Configuration validation failed: Invalid console IP address: 1.2'), 'Invalid console IP address: 1.2');
+setLanguage('pt-BR');
+for (const [message, translated] of [
+    ['Configuration validation failed: Invalid console IP address: 1.2', 'Endereço inválido: 1.2.'],
+    ['The game rejected this controller (code 4004): no reason supplied.', 'O jogo recusou este controle (código 4004): sem motivo informado.'],
+    ['Player name saved. Reconnect to update the Dance Room.', 'Nome do jogador salvo. Reconecte para atualizar a Dance Room.'],
+    ['Invalid JDN frame header.', 'O Just Dance Now enviou uma resposta inesperada.'],
+    ['Some future message.', 'Some future message.'],
+]) assert.equal(serverText(message), translated);
+assert.equal(guestLabel('Guest 1 · Guest 2'), 'Convidado 1 · Guest 2');
+console.log('PASS: both languages have the same texts, and server messages follow the page language.');

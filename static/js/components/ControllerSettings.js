@@ -1,6 +1,7 @@
 import { Component } from '/js/preact.module.js';
 import { html } from '/js/utils.js';
 import { WsCommand } from '/js/consts.js';
+import { getMessages, serverText } from '/js/i18n.js';
 import ActionIcon from '/js/components/ActionIcon.js';
 
 export default class ControllerSettings extends Component {
@@ -23,13 +24,13 @@ export default class ControllerSettings extends Component {
 
     onSettingsSaved({controller_serial, error}) {
         if (controller_serial !== this.props.controller.serial) return
-        this.setState({savingSettings: false, settingsFeedback: error || 'Settings saved.',
+        this.setState({savingSettings: false, settingsFeedback: error ? {text: error} : {key: 'settings_saved'},
             ...(error ? {} : {motionSettings: null})})
     }
 
     onSettingsDisconnected() {
         if (this.state.savingSettings) {
-            this.setState({savingSettings: false, settingsFeedback: 'Connection lost. Refresh to check saved settings.'})
+            this.setState({savingSettings: false, settingsFeedback: {key: 'settings_lost'}})
         }
     }
 
@@ -37,17 +38,41 @@ export default class ControllerSettings extends Component {
         this.settingsDialog.showModal()
     }
 
-    render({ controller }, { motionSettings, savingSettings, settingsFeedback }) {
-        const { name } = controller
+    renderSetting(setting, title, description, unavailable = false) {
+        const t = getMessages()
+        const { serial, motion_settings } = this.props.controller
+        const settings = this.state.motionSettings || motion_settings
+        const id = `${setting}-${serial}`
         return html`
-            <dialog class="controller-settings" aria-labelledby=${`controller-settings-${controller.serial}`}
+            <label class=${'controller-setting' + (unavailable ? ' is-unavailable' : '')}>
+                <input type="checkbox" name=${setting} aria-labelledby=${`${id}-title`} aria-describedby=${`${id}-description`}
+                    disabled=${unavailable} checked=${!unavailable && settings[setting]}
+                    onChange=${event => this.setState({motionSettings: {...settings, [setting]: event.target.checked}, settingsFeedback: null})} />
+                <span>
+                    <span class="controller-setting-title" id=${`${id}-title`}>
+                        ${title} <span class="controller-setting-alpha" role="img" aria-label=${t.experimental} title=${t.experimental}>α</span>
+                    </span>
+                    <span class="controller-setting-description" id=${`${id}-description`}>${description}</span>
+                </span>
+            </label>
+        `
+    }
+
+    render({ controller, name = controller.name }, { motionSettings, savingSettings, settingsFeedback }) {
+        const t = getMessages()
+        // false: the sensor does not allow it. null: the controller did not answer.
+        const gyroUnsupported = controller.gyro_shutdown_available === false
+        const gyroUnavailable = !gyroUnsupported && controller.motion_settings.gyro_shutdown && !controller.gyro_shutdown_available
+            && (motionSettings || controller.motion_settings).gyro_shutdown
+        return html`
+            <dialog class="dialog controller-settings" aria-labelledby=${`controller-settings-${controller.serial}`}
                 ref=${element => this.settingsDialog = element}>
-                <div class="controller-settings-heading">
-                    <h3 id=${`controller-settings-${controller.serial}`}>${name} settings</h3>
-                    <button type="button" class="pure-button icon-button" aria-label=${`Close ${name} settings`}
-                        title="Close" onClick=${() => this.settingsDialog.close()}><${ActionIcon} name="close" /></button>
+                <div class="dialog-heading controller-settings-heading">
+                    <h3 id=${`controller-settings-${controller.serial}`}>${t.settings_named({name})}</h3>
+                    <button type="button" class="button icon-button" aria-label=${t.close_settings({name})}
+                        title=${t.close} onClick=${() => this.settingsDialog.close()}><${ActionIcon} name="close" /></button>
                 </div>
-                <form class="pure-form" onSubmit=${event => {
+                <form onSubmit=${event => {
                     event.preventDefault()
                     if (savingSettings) return
                     this.setState({savingSettings: true, settingsFeedback: null})
@@ -57,48 +82,17 @@ export default class ControllerSettings extends Component {
                     })
                 }}>
                     <fieldset disabled=${savingSettings}>
-                        <label class="pure-checkbox">
-                            <input type="checkbox" name="idle_imu_shutdown"
-                                aria-labelledby=${`idle-power-title-${controller.serial}`}
-                                aria-describedby=${`idle-power-description-${controller.serial}`}
-                                checked=${(motionSettings || controller.motion_settings).idle_imu_shutdown}
-                                onChange=${event => this.setState({motionSettings: {
-                                    ...(motionSettings || controller.motion_settings), idle_imu_shutdown: event.target.checked,
-                                }, settingsFeedback: null})} />
-                            <span>
-                                <span class="controller-setting-title" id=${`idle-power-title-${controller.serial}`}>
-                                    Automatic sensor sleep <span class="controller-setting-alpha" role="img" aria-label="Experimental" title="Experimental">α</span>
-                                </span>
-                                <span class="controller-setting-description" id=${`idle-power-description-${controller.serial}`}>
-                                    Motion sensors wake up only during dance scoring
-                                </span>
-                            </span>
-                        </label>
-                        <label class="pure-checkbox">
-                            <input type="checkbox" name="gyro_shutdown"
-                                aria-labelledby=${`song-power-title-${controller.serial}`}
-                                aria-describedby=${`song-power-description-${controller.serial}`}
-                                checked=${(motionSettings || controller.motion_settings).gyro_shutdown}
-                                onChange=${event => this.setState({motionSettings: {
-                                    ...(motionSettings || controller.motion_settings), gyro_shutdown: event.target.checked,
-                                }, settingsFeedback: null})} />
-                            <span>
-                                <span class="controller-setting-title" id=${`song-power-title-${controller.serial}`}>
-                                    Accelerometer only <span class="controller-setting-alpha" role="img" aria-label="Experimental" title="Experimental">α</span>
-                                </span>
-                                <span class="controller-setting-description" id=${`song-power-description-${controller.serial}`}>
-                                    Turn off gyroscope (it's not used during scoring) to save power
-                                </span>
-                            </span>
-                        </label>
+                        ${this.renderSetting('idle_imu_shutdown', t.sensor_sleep, t.sensor_sleep_hint)}
+                        ${this.renderSetting('gyro_shutdown', t.accelerometer_only, html`
+                            ${gyroUnsupported ? t.accelerometer_only_unsupported : t.accelerometer_only_hint}
+                            ${gyroUnavailable && html`<span class="controller-setting-note">${t.gyro_unavailable}</span>`}
+                        `, gyroUnsupported)}
                         <div class="controller-settings-actions">
-                            <button type="submit" class="pure-button pure-button-primary" disabled=${!motionSettings}>${savingSettings ? 'Saving…' : 'Save changes'}</button>
+                            <button type="submit" class="button button-primary" disabled=${!motionSettings}>${savingSettings ? t.saving : t.save_changes}</button>
                         </div>
                     </fieldset>
                 </form>
-                ${controller.motion_settings.gyro_shutdown && !controller.gyro_shutdown_available
-                    ? html`<p class="controller-field-status">Power saving during songs could not be enabled on this controller.</p>` : null}
-                ${settingsFeedback && html`<p class="controller-field-status" role="status">${settingsFeedback}</p>`}
+                ${settingsFeedback && html`<p class="controller-field-status" role="status">${settingsFeedback.key ? t[settingsFeedback.key] : serverText(settingsFeedback.text)}</p>`}
             </dialog>
         `
     }

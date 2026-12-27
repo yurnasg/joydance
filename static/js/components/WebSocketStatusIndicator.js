@@ -1,11 +1,12 @@
 import { Component } from '/js/preact.module.js';
 import { html } from '/js/utils.js';
 import { WebSocketState } from '/js/consts.js';
+import { getMessages } from '/js/i18n.js';
 
-const statusLabels = {
-    [WebSocketState.CONNECTED]: 'Connected',
-    [WebSocketState.RECONNECTING]: 'Reconnecting',
-    [WebSocketState.DISCONNECTED]: 'Disconnected',
+const statusNames = {
+    [WebSocketState.CONNECTED]: 'connected',
+    [WebSocketState.RECONNECTING]: 'reconnecting',
+    [WebSocketState.DISCONNECTED]: 'disconnected',
 };
 
 export default class WebSocketStatusIndicator extends Component {
@@ -31,10 +32,9 @@ export default class WebSocketStatusIndicator extends Component {
     }
 
     render({ onClick }, { status }) {
-        const label = statusLabels[status];
-        const state = label.toLowerCase();
-        const action = status === WebSocketState.DISCONNECTED ? 'Server disconnected. Reconnect to JoyDance' : `Server ${state}`;
-        return html`<button type="button" class="ws-status" data-status=${state}
-            title=${label} aria-label=${action} onClick=${onClick}></button>`;
+        const name = statusNames[status];
+        const label = getMessages()['server_' + name];
+        return html`<button type="button" class="ws-status" data-status=${name}
+            title=${label} aria-label=${label} onClick=${onClick}></button>`;
     }
 }

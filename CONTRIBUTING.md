@@ -24,6 +24,18 @@ uv run --locked --only-group style ruff check
 
 Ready-made layouts are small JSON files. See [how to add one](static/layouts/README.md).
 
+## Translate the page
+
+The texts are in [`static/js/locales`](static/js/locales), one JSON file for each language, in the [i18next format](https://www.i18next.com/misc/json-format). Translation tools such as Weblate and Crowdin support it. English (`en.json`) is the source.
+
+To add a language:
+
+1. Copy `en.json` to a file named after the language, such as `es.json`, and translate the texts. Do not change the keys.
+2. Keep values such as `{{name}}` as they are. `_one` and `_other` are the singular and plural forms; add others, such as `_few`, if the language needs them.
+3. Add the language to `LANGUAGES` in [`i18n.js`](static/js/i18n.js).
+
+Texts that are missing or empty appear in English. The texts under `server` are the messages sent by the Python code. When you change one there, change it in `en.json` too.
+
 ## Run the tests
 
 ```sh

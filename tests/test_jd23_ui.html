@@ -1,8 +1,10 @@
 <!doctype html>
 <!-- Serve with static/ mounted at / and this file at /tests/test_jd23_ui.html. No backend or console calls. -->
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JD23+ pairing check</title>
-<link rel="stylesheet" href="/css/pure-min.css"><link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/app.css">
 <script src="/js/mitt.umd.js"></script></head><body><script type="module">
+import { setLanguage } from '/js/i18n.js';
+setLanguage('en');
 window.PAIRING_RULES = await (await fetch('/pairing_rules.json')).json();
 window.CONFIG = {pairing_method:'jd23',host_ip_addr:'',console_ip_addr:'',pairing_code:'ABCD1234'};
 window.CONNECTIONS = [{...window.CONFIG,id:'a'.repeat(32),name:'JD23+ console'}];
@@ -30,7 +32,7 @@ try {
     await settle();
     document.querySelector('.connection-summary [aria-label="Edit selected connection"]').click();
     await settle();
-    check(document.querySelector('#stacked-state').value === 'jd23', 'Saved JD23+ selection missing');
+    check(document.querySelector('input[name="game"]:checked').value === 'jd23', 'Saved JD23+ selection missing');
     check(!document.querySelector('#ipAddr'), 'JD23+ must not require a host IP');
     const code = document.querySelector('#pairingCode');
     check(code.maxLength === 11 && code.value === 'AB-CD-12-34' && code.checkValidity(), 'Grouped eight-character code field missing');
@@ -38,7 +40,7 @@ try {
     check(codeStyle.fontFamily.startsWith('Archivo') && codeStyle.fontWeight === '700' &&
         codeStyle.fontStretch === '75%' && codeStyle.fontVariantNumeric === 'slashed-zero',
         'Pairing fields must use condensed Archivo Bold with slashed zero');
-    check(codeStyle.boxShadow === 'none' && code.getBoundingClientRect().height === 40,
+    check(codeStyle.boxShadow === 'none' && Math.round(code.getBoundingClientRect().height) === 44,
         'Pairing fields must use the flat input style');
     code.focus();
     code.value = '';
@@ -81,17 +83,15 @@ try {
     check(alerts.length === 0 && request?.data.pairing_code === '01234567' && request.data.pairing_method === 'jd23', 'Connect was blocked or sent the wrong protocol/code');
     document.querySelector('.connection-summary [aria-label="Edit selected connection"]').click();
     await settle();
-    const method = document.querySelector('#stacked-state');
-    method.value = 'jdnow';
-    method.dispatchEvent(new Event('change', {bubbles:true}));
+    const chooseGame = value => document.querySelector(`input[name="game"][value="${value}"]`).click();
+    chooseGame('jdnow');
     await settle();
     const room = document.querySelector('#pairingCode');
     room.value = '034017';
     room.dispatchEvent(new Event('input', {bubbles:true}));
     await settle();
     check(room.value === '034017' && room.checkValidity(), 'JDNow room numbers must remain ungrouped');
-    method.value = 'jd23';
-    method.dispatchEvent(new Event('change', {bubbles:true}));
+    chooseGame('jd23');
     await settle();
     const restored = document.querySelector('#pairingCode');
     restored.value = '01234567';

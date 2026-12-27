@@ -3,6 +3,9 @@
 <html><head><script src="/js/mitt.umd.js"></script><title>Keyboard routing regression check</title></head>
 <body><script type="module">
 import { WsCommand } from '/js/consts.js';
+import { setLanguage } from '/js/i18n.js';
+
+setLanguage('en');
 
 window.CONFIG = {pairing_method:'default',host_ip_addr:'192.168.1.2',console_ip_addr:'192.168.1.3',pairing_code:'123456'};
 window.VERSION = 'Keyboard regression check';
