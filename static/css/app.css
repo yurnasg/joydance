@@ -62,7 +62,8 @@ html, body {
 
 .dialog,
 .connection-picker-list,
-.controller-song-results {
+.controller-song-results,
+.button-menu {
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
@@ -1657,6 +1658,12 @@ legend {
     padding-top: 4px;
 }
 
+/* Controller settings dialog (flattened — no nested cards) */
+
+.controller-settings.has-buttons {
+    max-width: 660px;
+}
+
 .controller-setting {
     display: flex;
     align-items: flex-start;
@@ -1726,12 +1733,488 @@ legend {
     font-weight: 600;
 }
 
+/* Button layout section (separated by a hairline divider) */
+
+.button-layout {
+    margin-top: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.button-layout h4 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.button-layout > .controller-setting-description {
+    margin-top: 3px;
+}
+
+.button-layout-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    align-items: start;
+    gap: 12px 20px;
+    margin-top: 10px;
+}
+
+.button-layout-preset {
+    display: grid;
+    gap: 6px;
+    justify-items: start;
+}
+
+.button-layout-preset .field {
+    width: 100%;
+}
+
+.navigation-mode {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.navigation-mode legend {
+    margin-bottom: 6px;
+    padding: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.navigation-mode > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 3px;
+    min-height: 44px;
+    margin-bottom: 6px;
+    padding: 3px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface-sunken);
+}
+
+.navigation-mode label {
+    position: relative;
+    display: grid;
+    cursor: pointer;
+}
+
+.navigation-mode input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+}
+
+.navigation-mode label span {
+    display: grid;
+    place-items: center;
+    padding: 4px 10px;
+    border-radius: 6px;
+    color: var(--text-soft);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    white-space: nowrap;
+    transition: background-color 150ms var(--ease), color 150ms var(--ease);
+}
+
+.navigation-mode label:hover span {
+    color: var(--text);
+}
+
+/* Neutral elevated hardware tab instead of a loud solid yellow slab */
+.navigation-mode input:checked + span {
+    background: var(--surface-raised);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--border-hover);
+}
+
+.navigation-mode input:focus-visible + span {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.button-layout-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 212px) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px 26px;
+    margin-top: 14px;
+}
+
+.button-layout-editor.is-pro {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.button-layout-drawing {
+    position: sticky;
+    top: 0;
+}
+
+.is-pro .button-layout-drawing {
+    position: static;
+}
+
+.controller-diagram {
+    position: relative;
+    width: 100%;
+    max-width: 170px;
+    margin: 0 auto;
+}
+
+.controller-diagram.is-pro {
+    max-width: 420px;
+}
+
+.controller-diagram > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.diagram-button {
+    position: absolute;
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+}
+
+/* Letters and signs are holes in the shape, so the outline behind gives them their color */
+.button-icon {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.button-icon-shape {
+    fill: currentColor;
+}
+
+.button-icon-outline {
+    fill: var(--icon-hole, transparent);
+    vector-effect: non-scaling-stroke;
+}
+
+.diagram-button .button-icon {
+    --icon-hole: #14161a;
+    color: #f2f3f5;
+    transition: color 140ms var(--ease);
+}
+
+.diagram-button .button-icon-outline {
+    stroke: #14161a;
+    stroke-width: 4px;
+}
+
+.diagram-button.is-custom .button-icon-outline {
+    stroke: var(--accent);
+    stroke-width: 4.5px;
+}
+
+.diagram-button.is-free .button-icon {
+    --icon-hole: #8d94a3;
+    color: rgba(20, 22, 26, 0.88);
+}
+
+.diagram-button.is-free .button-icon-outline {
+    stroke: #8d94a3;
+    stroke-width: 2.5px;
+    stroke-dasharray: 3 3;
+}
+
+.diagram-button:hover:not(:disabled) .button-icon,
+.diagram-button.is-selected .button-icon {
+    --icon-hole: #14120a;
+    color: var(--accent);
+}
+
+.diagram-button:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
+/* Fixed inspector slot below the drawing so nothing covers adjacent buttons */
+.diagram-inspector {
+    display: grid;
+    align-content: center;
+    gap: 2px;
+    min-height: 3.6em;
+    margin-top: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-sunken);
+    text-align: center;
+    font-size: 12.5px;
+    line-height: 1.35;
+}
+
+.diagram-inspector strong {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.diagram-inspector span {
+    color: var(--text-soft);
+}
+
+.diagram-inspector-idle {
+    color: var(--text-muted);
+}
+
+.button-layout-legend {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 14px;
+    margin: 10px 0 0;
+    padding: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+    list-style: none;
+    white-space: nowrap;
+}
+
+.button-layout-legend li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.button-layout-legend i {
+    width: 11px;
+    height: 11px;
+    border: 1.5px solid #14161a;
+    border-radius: 999px;
+    background: #f2f3f5;
+    flex: none;
+}
+
+.button-layout-legend .is-custom {
+    box-shadow: 0 0 0 2px var(--accent);
+}
+
+.button-layout-legend .is-free {
+    border: 1.5px dashed #8d94a3;
+    background: rgba(20, 22, 26, 0.88);
+}
+
+.button-layout-functions h5 {
+    margin: 14px 0 6px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.button-layout-functions h5:first-child {
+    margin-top: 0;
+}
+
+.button-layout-list {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.is-pro .button-layout-list {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0 24px;
+}
+
+.button-layout-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border);
+    font-size: 13.5px;
+}
+
+.button-layout-list li:first-child {
+    border-top: 0;
+}
+
+.is-pro .button-layout-list li {
+    border-top: 1px solid var(--border);
+}
+
+.button-layout-list li > span {
+    font-weight: 500;
+    color: var(--text);
+}
+
+.button-layout-key {
+    flex: none;
+    min-width: 46px;
+    max-width: 124px;
+    min-height: 36px;
+    padding: 4px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface-raised);
+    color: var(--text);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 140ms var(--ease), background-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.button-layout-key .button-icon,
+.button-menu kbd .button-icon {
+    width: auto;
+    max-width: 48px;
+    height: 22px;
+    margin: 0 auto;
+}
+
+.button-layout-key:hover:not(:disabled) {
+    border-color: var(--border-hover);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.button-layout-key.is-custom {
+    border-color: rgba(242, 201, 76, 0.55);
+    background: rgba(242, 201, 76, 0.08);
+    color: var(--accent);
+}
+
+.button-layout-key.is-free {
+    border-style: dashed;
+    border-color: var(--border-strong);
+    background: transparent;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.button-layout-key.is-capturing {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.button-layout-key:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
+.button-layout-warning {
+    margin: 12px 0 0;
+    color: var(--warn);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.button-layout-status {
+    min-height: 1.4em;
+    margin: 10px 0 0;
+    color: var(--text-soft);
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.button-layout-status .button-link {
+    margin-left: 8px;
+}
+
 .controller-settings-actions {
     display: flex;
     justify-content: flex-end;
     margin-top: 16px;
     padding-top: 14px;
     border-top: 1px solid var(--border);
+}
+
+/* Popover menu for diagram buttons */
+
+.button-menu {
+    position: fixed;
+    inset: auto;
+    width: 280px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    margin: 0;
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--surface-raised);
+    color: var(--text);
+    box-shadow: var(--shadow-overlay);
+}
+
+.button-menu h5 {
+    margin: 0;
+    padding: 6px 10px 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-soft);
+    border-bottom: 1px solid var(--border);
+}
+
+.button-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 38px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: left;
+    cursor: pointer;
+}
+
+.button-menu button:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.button-menu button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.button-menu small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.button-menu button[aria-pressed="true"] small {
+    color: rgba(20, 18, 10, 0.78);
+}
+
+.button-menu kbd {
+    flex: none;
+    max-width: 84px;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    text-align: right;
 }
 
 /* Player, profile and song search */
@@ -2105,6 +2588,32 @@ legend {
 
     .connection-setup .connection-actions {
         justify-content: flex-start;
+    }
+
+    .button-layout-controls {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .navigation-mode > div {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .navigation-mode label span {
+        padding: 4px 6px;
+        white-space: normal;
+    }
+
+    .button-layout-editor {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .button-layout-drawing {
+        position: static;
+    }
+
+    .controller-diagram.is-pro {
+        width: calc(100% + 16px);
+        margin: 0 -8px;
     }
 
     .dialog {

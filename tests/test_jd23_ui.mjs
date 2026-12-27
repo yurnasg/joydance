@@ -272,6 +272,7 @@ for (const [count, en, pt] of [[1, '1 song found', '1 música encontrada'], [2, 
     assert.equal(getMessages('en').songs_found({count}), en);
     assert.equal(getMessages('pt-BR').songs_found({count}), pt);
 }
+assert.equal(getMessages('en').buttons_missing({actions: ['A', 'B', 'C']}), 'No button for: A, B, and C. Set one for each to use the menus.');
 assert.equal(serverText('Configuration validation failed: Invalid console IP address: 1.2'), 'Invalid console IP address: 1.2');
 setLanguage('pt-BR');
 for (const [message, translated] of [

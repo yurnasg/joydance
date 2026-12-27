@@ -18,6 +18,10 @@ window.CONNECTIONS = [
     {...window.CONFIG, id:'b'.repeat(32), name:'Practice room', pairing_code:'654321'},
 ];
 window.VERSION = 'UI regression check';
+window.BUTTON_LAYOUTS = [
+    {id:'trigger',name:{en:'Trigger','pt-BR':'Gatilho'},description:'ZL confirms.',author:'tester',buttons:{joycon_left:{confirm:'zl',next:'right'}}},
+    {id:'other',name:'Other',description:'',author:'',buttons:{joycon_right:{confirm:'b',back:'a'}}},
+];
 const sent = [];
 const sockets = [];
 window.WebSocket = class {
@@ -32,7 +36,9 @@ const controllers = [
     {serial:'right',name:'JoyCon R',controller_type:'joycon_right',color:'#ef483e'},
     {serial:'pro',name:'Pro Controller',controller_type:'pro_controller',color:'#383638',color_buttons:'#222'},
 ].map(controller=>({...controller,state:0,battery_level:4,rumble_enabled:true,
-    motion_settings:{idle_imu_shutdown:true,gyro_shutdown:true},gyro_shutdown_available:{left:true,right:null,pro:false}[controller.serial]}));
+    motion_settings:{idle_imu_shutdown:true,gyro_shutdown:true},gyro_shutdown_available:{left:true,right:null,pro:false}[controller.serial],
+    ...(controller.serial === 'left' ? {buttons:{
+        stick:true,assigned:{confirm:'right',back:'down',next:'zl',left:null,right:null,up:null,down:null},defaults:{confirm:'right',back:'down',next:'zl',left:null,right:null,up:null,down:null}}} : {})}));
 document.head.append(Object.assign(document.createElement('style'), {textContent:'*, *::before, *::after { transition: none !important }'}));
 const settle = () => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 const check = (condition, message) => { if (!condition) throw new Error(message); };
@@ -162,6 +168,113 @@ try {
     const escape = new Event('cancel', {cancelable:true});
     if (settingsPanel.dispatchEvent(escape)) settingsPanel.close();
     check(!settingsPanel.open, 'Settings must allow the native Escape action');
+    // The close event arrives later and would cancel the first choice.
+    await new Promise(resolve => setTimeout(resolve, 50));
+    settingsButton.click();
+    const key = action => settingsPanel.querySelector(`[data-action="${action}"]`);
+    // The icon of the button, or the text when there is none
+    const shown = action => key(action).querySelector('.button-icon')?.dataset.icon || key(action).textContent.trim();
+    const layoutStatus = () => settingsPanel.querySelector('.button-layout-status').textContent;
+    const captured = data => window.testSocket.onmessage({data:JSON.stringify({cmd:'resp_capture_button', data})});
+    check(shown('confirm') === 'right' && key('confirm').getAttribute('aria-label') === 'Confirm: right arrow. Change',
+        'Each action must show its button with a readable name');
+    key('confirm').click();
+    await settle();
+    check(sent.at(-1).cmd === WsCommand.CAPTURE_BUTTON && sent.at(-1).data.enabled === true && key('back').disabled
+        && settingsPanel.querySelector('[type="submit"]').disabled, 'Choosing a button must wait for the controller');
+    captured({controller_serial:'right',button:'zl'});
+    await settle();
+    check(key('confirm').matches('.is-capturing'), 'Another controller must not choose the button');
+    captured({controller_serial:'left',button:'zl'});
+    await settle();
+    check(shown('confirm') === 'zl' && shown('next') === 'right'
+        && layoutStatus().includes('Next tip or option moved to right arrow'), 'A button in use must trade places and say so');
+    key('back').click();
+    await settle();
+    captured({controller_serial:'left',button:'capture'});
+    await settle();
+    check(shown('back') === 'capture', 'A spare button must be accepted');
+    key('back').click();
+    await settle();
+    captured({controller_serial:'left',button:null});
+    await settle();
+    check(layoutStatus().startsWith('No button was pressed') && shown('back') === 'capture',
+        'A timeout must be explained and keep the button');
+    settingsPanel.querySelector('form').requestSubmit();
+    await settle();
+    check(JSON.stringify(sent.at(-1).data.buttons) === '{"confirm":"zl","back":"capture","next":"right"}',
+        'Saving must send only the changed buttons');
+    captured({controller_serial:'left',button:'zl'});
+    window.testSocket.onmessage({data:JSON.stringify({cmd:'resp_save_controller_settings', data:{controller_serial:'left'}})});
+    await settle();
+    check(shown('confirm') === 'right', 'After saving, the page must follow the server');
+    const preset = settingsPanel.querySelector('.button-layout-preset select');
+    const drawn = button => settingsPanel.querySelector(`[data-button="${button}"]`);
+    const menu = settingsPanel.querySelector('.button-menu');
+    check([...preset.options].map(option => option.textContent).join() === 'Default,Trigger,Custom' && preset.value === 'default',
+        'Only layouts for this controller must be listed');
+    preset.value = 'trigger';
+    preset.dispatchEvent(new Event('change', {bubbles:true}));
+    await settle();
+    check(shown('confirm') === 'zl' && settingsPanel.textContent.includes('ZL confirms. By tester.'),
+        'Choosing a layout must apply it and show its details');
+    check(drawn('zl').getAttribute('aria-label') === 'ZL: Confirm. Choose function' && drawn('zl').matches('.is-custom'),
+        'The drawing must follow the layout');
+    drawn('down').click();
+    await settle();
+    check(menu.matches(':popover-open') && menu.contains(document.activeElement) && drawn('down').getAttribute('aria-expanded') === 'true',
+        'A drawn button must open its function menu');
+    check(menu.querySelector('[aria-pressed="true"]').dataset.choice === 'back', 'The menu must mark the current function');
+    menu.querySelector('[data-choice="confirm"]').click();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await settle();
+    check(!menu.matches(':popover-open') && document.activeElement === drawn('down') && settingsPanel.open,
+        'Choosing a function must close only the menu and restore focus');
+    check(shown('confirm') === 'down' && shown('back') === 'zl' && preset.value === 'custom',
+        'The chosen function must trade places and become a custom layout');
+    check(drawn('capture').matches('.is-free') && !drawn('down').matches('.is-free'), 'Free buttons must look different from used ones');
+    drawn('down').click();
+    await settle();
+    menu.querySelector('[data-choice=""]').click();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await settle();
+    check(shown('confirm') === 'No button' && drawn('down').matches('.is-free')
+        && settingsPanel.querySelector('.button-layout-warning').textContent.includes('Confirm'), 'A missing Confirm must be pointed out');
+    preset.value = 'default';
+    preset.dispatchEvent(new Event('change', {bubbles:true}));
+    await settle();
+    check(shown('confirm') === 'right' && preset.value === 'default', 'Default must restore every button');
+    preset.value = 'custom';
+    preset.dispatchEvent(new Event('change', {bubbles:true}));
+    await settle();
+    check(preset.value === 'custom' && shown('confirm') === 'No button' && settingsPanel.textContent.includes('Your own setup'),
+        'Custom must always be available and bring back the last custom buttons');
+    preset.value = 'default';
+    preset.dispatchEvent(new Event('change', {bubbles:true}));
+    await settle();
+    const mode = value => settingsPanel.querySelector(`.navigation-mode [value="${value}"]`);
+    check(mode('stick').checked && !key('left'), 'The stick alone must browse by default, without the direction buttons');
+    mode('buttons').click();
+    await settle();
+    check(mode('buttons').checked && ['left', 'right', 'up', 'down', 'confirm', 'back', 'next'].map(item => shown(item)).join()
+        === 'left,right,up,down,zl,l,left_sr', 'Browsing with buttons must open Navigation and keep every function');
+    settingsPanel.querySelector('form').requestSubmit();
+    await settle();
+    check(sent.at(-1).data.buttons.stick === false && sent.at(-1).data.buttons.left === 'left', 'Buttons only must turn the stick off');
+    window.testSocket.onmessage({data:JSON.stringify({cmd:'resp_save_controller_settings', data:{controller_serial:'left',error:'x'}})});
+    await settle();
+    mode('both').click();
+    await settle();
+    check(mode('both').checked && shown('left') === 'left', 'Turning the stick on must keep the buttons');
+    mode('stick').click();
+    await settle();
+    check(mode('stick').checked && shown('confirm') === 'right' && !key('left'), 'The stick alone must give the buttons back');
+    key('confirm').click();
+    await settle();
+    settingsPanel.close();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await settle();
+    check(sent.at(-1).cmd === WsCommand.CAPTURE_BUTTON && sent.at(-1).data.enabled === false, 'Closing settings must stop waiting');
     settingsButton.click();
     settingsPanel.querySelector('[name="idle_imu_shutdown"]').click();
     await settle();
@@ -356,7 +469,7 @@ try {
     render(html`<${Controllers} controllers=${controllers} />`, document.body);
     const beforeUnmount = listeners('ws_disconnected');
     render(null, document.body);
-    check(listeners(updateEvent) === 0 && listeners('ws_disconnected') === beforeUnmount - controllers.length - 1,
+    check(listeners(updateEvent) === 0 && listeners('ws_disconnected') === beforeUnmount - controllers.length - controllers.filter(item => item.buttons).length - 1,
         'Unmount must release row settings and refresh listeners');
     const originalFetch = window.fetch;
     let finishSignIn;

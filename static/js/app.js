@@ -73,6 +73,9 @@ class App extends Component {
         window.mitty.on('req_' + WsCommand.SAVE_CONTROLLER_SETTINGS, data => {
             if (!this.sendRequest(WsCommand.SAVE_CONTROLLER_SETTINGS, data)) window.mitty.emit('ws_disconnected')
         })
+        window.mitty.on('req_' + WsCommand.CAPTURE_BUTTON, data => {
+            if (!this.sendRequest(WsCommand.CAPTURE_BUTTON, data) && data.enabled) window.mitty.emit('ws_disconnected')
+        })
     }
 
     sendRequest(cmd, data = {}) {
